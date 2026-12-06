@@ -241,7 +241,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v36';   // a cada atualização, só mude este número
+const VERSION = 'v37';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -2713,6 +2713,7 @@ function loadPeer() {
   if (typeof Peer !== 'undefined') return Promise.resolve();
   if (mpPeerLoading) return mpPeerLoading;
   const urls = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+  if (IN_APP) urls.unshift('peerjs.min.js');   // cópia local dentro do app
   mpPeerLoading = new Promise((res, rej) => {
     let i = 0;
     const next = () => {
@@ -2771,7 +2772,10 @@ function profLoadFile(file) {
   };
   fr.readAsDataURL(file);
 }
-function mpLink() { try { return location.origin + location.pathname + '?sala=' + MP.code; } catch (e) { return '?sala=' + MP.code; } }
+// no app (APK/EXE) a página roda em file:// ou localhost: o convite usa o endereço público do jogo
+const IN_APP = (() => { try { return location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === ''; } catch (e) { return false; } })();
+const PUBLIC_URL = 'https://miguelbelardt.github.io/Fnaf-1-3D-movimento-livre/fnaf-1-3D.html';
+function mpLink() { try { return (IN_APP ? PUBLIC_URL : location.origin + location.pathname) + '?sala=' + MP.code; } catch (e) { return '?sala=' + MP.code; } }
 
 /* ---------- criar / entrar / sair ---------- */
 async function mpCreate(max, name) {
