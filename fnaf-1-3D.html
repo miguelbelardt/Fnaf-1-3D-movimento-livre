@@ -64,6 +64,11 @@
   #bE{right:min(26px,3vw);bottom:min(30px,6vh);width:min(84px,21vh);height:min(84px,21vh);font-size:min(26px,6.5vh)}
   #bF{right:calc(min(26px,3vw) + min(84px,21vh) + 10px);bottom:min(30px,6vh)}
   #bCam{right:calc(min(26px,3vw) + min(84px,21vh) + 10px);bottom:calc(min(30px,6vh) + min(64px,16vh) + 10px)}
+  #bV{right:min(26px,3vw);bottom:calc(min(30px,6vh) + min(84px,21vh) + 10px + min(54px,13vh) + 8px);width:min(54px,13vh);height:min(54px,13vh);font-size:min(20px,5vh)}
+  #bO{right:calc(min(26px,3vw) + min(54px,13vh) + 8px);bottom:calc(min(30px,6vh) + min(84px,21vh) + 10px);width:min(54px,13vh);height:min(54px,13vh);font-size:min(13px,3.2vh)}
+  .kb{display:flex;justify-content:space-between;align-items:center;margin:4px 0;font-size:15px}
+  .kb button{min-width:92px;background:#241c33;color:#fff;border:1px solid #ffd84a;border-radius:4px;padding:4px 8px;font:bold 14px "Courier New",monospace;cursor:pointer}
+  .kb button.wait{background:#ffd84a;color:#000}
   #bRun{right:min(26px,3vw);bottom:calc(min(30px,6vh) + min(84px,21vh) + 10px);width:min(54px,13vh);height:min(54px,13vh);font-size:min(11px,2.8vh)}
   body.touch #botLeft{bottom:auto;top:min(14px,3vh);left:min(16px,2vw)}
   body.touch #powerTxt{font-size:min(18px,5vh);margin-bottom:2px}
@@ -206,6 +211,8 @@
   <button class="tb" id="bF">F</button>
   <button class="tb" id="bCam">CAM</button>
   <button class="tb" id="bRun">RUN</button>
+  <button class="tb" id="bV">👁</button>
+  <button class="tb" id="bO">360°</button>
 </div>
 <div id="fade"></div>
 <div id="settings"><div class="card">
@@ -217,6 +224,8 @@
   <label>Qualidade gráfica
     <select id="c_res"><option value="0.5">Baixa (mais rápido)</option><option value="0.75">Média</option><option value="1">Alta</option></select></label>
   <label class="chk"><input type="checkbox" id="c_invy"> Inverter eixo Y (olhar)</label>
+  <div id="keysBox" style="display:none"></div>
+  <button class="mb" data-s="keys" id="s_keys">⌨ CONFIGURAR TECLAS</button>
   <button class="mb main" data-s="close">▶ CONTINUAR</button>
   <button class="mb" data-s="room" id="s_room">👥 SALA</button>
   <button class="mb" data-s="restart" id="s_restart">↻ REINICIAR A NOITE</button>
@@ -251,15 +260,30 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v40';   // a cada atualização, só mude este número
+const VERSION = 'v41';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
 const root = document.body;
 const CFG_KEY = 'fnaf3d-livre-cfg';
-const CFG_DEF = { sens: 1, tsens: 1, fov: 68, vol: 1, res: 1, invY: false };
-const CFG = Object.assign({}, CFG_DEF);
-try { Object.assign(CFG, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
+const KEYS_DEF = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', use: 'KeyE', flash: 'KeyF', cam: 'Space', view: 'F5', orbit: 'KeyV' };
+const KEY_LABEL = { fwd: 'Andar para frente', back: 'Andar para trás', left: 'Andar à esquerda', right: 'Andar à direita', run: 'Correr', use: 'Interagir', flash: 'Lanterna', cam: 'Câmeras', view: 'Perspectiva (F5)', orbit: 'Câmera 360°' };
+const CFG_DEF = { sens: 1, tsens: 1, fov: 68, vol: 1, res: 1, invY: false, keys: Object.assign({}, KEYS_DEF) };
+const CFG = Object.assign({}, CFG_DEF, { keys: Object.assign({}, KEYS_DEF) });
+try {
+  const sv = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'), kk = sv.keys; delete sv.keys;
+  Object.assign(CFG, sv);
+  if (kk && typeof kk === 'object') for (const a in KEYS_DEF) if (typeof kk[a] === 'string' && /^[A-Za-z0-9]{1,16}$/.test(kk[a])) CFG.keys[a] = kk[a];
+} catch (e) {}
+function keyName(c) {
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3);
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  const m = { Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', Enter: 'Enter', Backquote: '`' };
+  return m[c] || c;
+}
+const kn = a => keyName(CFG.keys[a]);
+const actOf = code => { for (const a in CFG.keys) if (CFG.keys[a] === code || (a === 'run' && CFG.keys.run === 'ShiftLeft' && code === 'ShiftRight')) return a; return null; };
+const kdown = a => { const c = CFG.keys[a]; return !!(keys[c] || (c === 'ShiftLeft' && keys.ShiftRight)); };
 function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {} }
 
 /* ===== CONFIG ===== */
@@ -1338,7 +1362,8 @@ const G = {
   stamina: 100, tired: false, stamT: 0, sprinting: false,
   dead: false, pendingOver: null,   // multiplayer: espectador (foi pego) / fim de jogo à espera do susto
 };
-const P = { x: 0, z: 0.6, yaw: 0, pitch: 0, r: 0.25, eye: 1.6, bob: 0 };
+const P = { x: 0, z: 0.6, yaw: 0, pitch: 0, r: 0.25, eye: 1.6, bob: 0, oyaw: 0, opitch: 0 };
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 // multiplayer: papel (null | 'host' | 'guest'), jogadores remotos, etc. (a rede fica no bloco MULTIPLAYER, perto do fim)
 const MP = { role: null, code: '', max: 4, myId: 'host', name: 'Jogador', players: {}, view: {}, roster: [], started: false, status: '',
   remoteLight: { L: false, R: false }, remoteMon: 0, genHolders: 0, snapGp: 0, specId: null, avatars: {}, ui: { code: '' },
@@ -1929,8 +1954,8 @@ function helpHtml() {
   const k = TOUCH;
   return '<h2>COMO JOGAR</h2>' +
     '<h3>Controles</h3>' +
-    (k ? '<p><b>Joystick</b> andar · <b>arrastar a tela</b> olhar · <b>E</b> interagir (segurar: luz e gerador) · <b>F</b> lanterna · <b>CAM</b> câmeras (no escritório) · <b>RUN</b> liga/desliga corrida (gasta FÔLEGO) · <b>⚙</b> configurações</p>'
-        : '<p><b>WASD</b> andar · <b>Shift</b> correr (gasta FÔLEGO) · <b>Mouse</b> olhar · <b>E</b> (ou clique) interagir · <b>F</b> lanterna · <b>Espaço</b> câmeras (no escritório) · <b>Esc</b> configurações</p>') +
+    (k ? '<p><b>Joystick</b> andar · <b>arrastar a tela</b> olhar · <b>E</b> interagir (segurar: luz e gerador) · <b>F</b> lanterna · <b>CAM</b> câmeras (no escritório) · <b>👁</b> muda a perspectiva · <b>360°</b> câmera livre em volta do personagem · <b>RUN</b> liga/desliga corrida (gasta FÔLEGO) · <b>⚙</b> configurações</p>'
+        : '<p><b>' + kn('fwd') + kn('left') + kn('back') + kn('right') + '</b> andar · <b>' + kn('run') + '</b> correr (gasta FÔLEGO) · <b>Mouse</b> olhar · <b>' + kn('use') + '</b> (ou clique) interagir · <b>' + kn('flash') + '</b> lanterna · <b>' + kn('cam') + '</b> câmeras (no escritório) · <b>' + kn('view') + '</b> perspectiva (1ª/3ª pessoa) · <b>' + kn('orbit') + '</b> câmera 360° · <b>Esc</b> configurações (dá para mudar as teclas lá)</p>') +
     '<h3>A noite</h3>' +
     '<p>Você chega de carro e entra pelas <b>portas de vidro</b> da pizzaria. A saída fica trancada até as <b>6 AM</b>.</p>' +
     '<p>Está sem energia: ache o <b>GERADOR</b> na sala <b>Parts &amp; Service</b> (câmera 5) e segure E para ligar. Depois, vá até o escritório e sobreviva até as 6 AM. Quando o dia nascer, saia pelas portas do saguão e volte para casa no seu carro.</p>' +
@@ -1969,6 +1994,9 @@ $('mpBody').addEventListener('click', e => {
   if (!b) return;
   const a = b.dataset.mp;
   if (a === 'prof') { MP.ui.prof = true; mpRender(); return; }
+  if (a === 'gout') { PROF.g = ''; profSave(); mpRender(); return; }
+  if (a === 'gid') { const v = ($('gcidIn') && $('gcidIn').value || '').trim(); if (gcidOk(v)) { try { localStorage.setItem(GCID_KEY, v); } catch (e) {} MP.status = ''; } else MP.status = 'Esse Client ID não parece válido.'; mpRender(); return; }
+  if (a === 'gidclear') { try { localStorage.removeItem(GCID_KEY); } catch (e) {} mpRender(); return; }
   if (a.indexOf('kick:') === 0 || a.indexOf('give:') === 0) {
     const tid = a.slice(5), q = MP.players[tid];
     if (!q || MP.role !== 'host') return;
@@ -2231,8 +2259,20 @@ function openSettings() {
   setEl.style.display = 'flex';
   unlock();
 }
+let rebind = null;
+function renderKeys() {
+  const b = $('keysBox'); if (!b) return;
+  b.innerHTML = Object.keys(KEYS_DEF).map(a => '<div class="kb"><span>' + KEY_LABEL[a] + '</span><button data-k="' + a + '"' + (rebind === a ? ' class="wait"' : '') + '>' + (rebind === a ? 'aperte…' : esc(kn(a))) + '</button></div>').join('') +
+    '<p class="hint">Clique numa ação e aperte a nova tecla (Esc cancela). "RESTAURAR PADRÕES" volta ao original.</p>';
+}
+$('keysBox').addEventListener('click', e => {
+  const t = e.target.closest ? e.target.closest('[data-k]') : null;
+  if (!t) return;
+  rebind = rebind === t.dataset.k ? null : t.dataset.k; renderKeys();
+});
 function closeSettings() {
   if (!G.cfg) return;
+  rebind = null;
   G.cfg = false;
   setEl.style.display = 'none';
   if (G.state === 'playing' && !G.monitor) { lockFail = false; lock(); }
@@ -2242,8 +2282,9 @@ setEl.addEventListener('click', e => {
   if (!b) return;
   const a = b.dataset.s;
   if (a === 'close') closeSettings();
+  else if (a === 'keys') { const b = $('keysBox'); const on = b.style.display === 'none'; b.style.display = on ? 'block' : 'none'; rebind = null; if (on) renderKeys(); }
   else if (a === 'full') { try { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen).call(d); } catch (er) {} }
-  else if (a === 'defaults') { Object.assign(CFG, CFG_DEF); syncCfgUI(); applyCfg(); saveCfg(); }
+  else if (a === 'defaults') { Object.assign(CFG, CFG_DEF, { keys: Object.assign({}, KEYS_DEF) }); renderKeys(); syncCfgUI(); applyCfg(); saveCfg(); }
   else if (a === 'room') { G.cfg = false; setEl.style.display = 'none'; unlock(); mpOpenWin(); }
   else if (a === 'restart') { if (MP.role === 'guest') { toast('Só o host pode reiniciar a noite'); return; } G.cfg = false; setEl.style.display = 'none'; beginNight(); }
   else if (a === 'menu') { G.cfg = false; setEl.style.display = 'none'; unlock(); if (MP.role) { if (typeof confirm === 'function' && !confirm('Sair da sala multiplayer?')) { setEl.style.display = 'flex'; G.cfg = true; return; } mpLeave(); } showMenu(); }
@@ -2321,7 +2362,7 @@ function updateFlashSpot(on) {
   if (!on) { flashSpot.visible = false; return; }
   if ((spotTick++ & 1) && flashSpot.visible) return;   // a cada 2 quadros
   if (!occluders) buildOccluders();
-  ray.setFromCamera(CENTER, camera);
+  aimRay();
   ray.far = 22;
   const h = ray.intersectObjects(occluders, false)[0];
   ray.far = Infinity;
@@ -2334,8 +2375,14 @@ function updateFlashSpot(on) {
   flashSpot.scale.set(sz, sz, 1);
   flashSpot.visible = true;
 }
+function aimRay() {
+  if (!thirdPerson()) { ray.setFromCamera(CENTER, camera); return; }
+  const cp = Math.cos(P.pitch);
+  ray.ray.origin.set(P.x, P.eye, P.z);
+  ray.ray.direction.set(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
+}
 function pick() {
-  ray.setFromCamera(CENTER, camera);
+  aimRay();
   const hit = ray.intersectObjects(clickables, false)[0];
   if (!hit || hit.distance > CONFIG.reach) return null;
   // algo na frente do botão (parede, porta fechada...)? então não dá pra interagir
@@ -2398,6 +2445,11 @@ function movePlayer(dx, dz) {
 /* ===== ENTRADA ===== */
 function look(dx, dy, sens) {
   const k = (sens || CONFIG.mouseSens) * (sens ? CFG.tsens : CFG.sens);
+  if (isOrbit()) {
+    P.oyaw -= dx * k;
+    P.opitch = clamp(P.opitch - dy * k * (CFG.invY ? -1 : 1), -1.2, 1.2);
+    return;
+  }
   P.yaw -= dx * k;
   P.pitch = clamp(P.pitch - dy * k * (CFG.invY ? -1 : 1), -1.45, 1.45);
 }
@@ -2425,15 +2477,28 @@ function releaseKey(code, fn) {
   relT[code] = setTimeout(() => { relT[code] = null; pressed[code] = false; if (fn) fn(); }, 70);
 }
 addEventListener('keydown', e => {
+  if (rebind) {
+    e.preventDefault();
+    if (e.code !== 'Escape' && /^[A-Za-z0-9]{1,16}$/.test(e.code)) {
+      const old = CFG.keys[rebind];
+      for (const a in CFG.keys) if (a !== rebind && CFG.keys[a] === e.code) CFG.keys[a] = old;   // troca se já estava em uso
+      CFG.keys[rebind] = e.code; saveCfg();
+    }
+    rebind = null; renderKeys(); return;
+  }
   if (e.code === 'Escape' && $('helpWin').style.display === 'flex') { closeHelp(); return; }
   if (e.code === 'Escape') { if (!e.repeat) { if (G.cfg) closeSettings(); else if (G.state === 'playing') openSettings(); } return; }
   if (G.cfg) return;
+  const act = actOf(e.code);
+  if (e.code === 'F5' && G.state === 'playing') e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
-  if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyF') && !pressOnce(e.code)) { if (e.code === 'Space') e.preventDefault(); return; }
-  if (e.code === 'Space') { e.preventDefault(); toggleMonitor(); }
-  else if (e.code === 'KeyE') interactDown();
-  else if (e.code === 'KeyF') toggleFlash();
+  if ((act === 'cam' || act === 'use' || act === 'flash') && !pressOnce(e.code)) { if (act === 'cam') e.preventDefault(); return; }
+  if (act === 'cam') { e.preventDefault(); toggleMonitor(); }
+  else if (act === 'use') interactDown();
+  else if (act === 'flash') toggleFlash();
+  else if (act === 'view') cycleView();
+  else if (act === 'orbit') toggleOrbit();
   else if (G.monitor && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
     const i = CAM_ORDER.indexOf(G.cam);
     const n = (i + (e.code === 'ArrowRight' ? 1 : -1) + CAM_ORDER.length) % CAM_ORDER.length;
@@ -2442,7 +2507,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
-  if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyF') releaseKey(e.code, e.code === 'KeyE' ? interactUp : null);
+  const ua = actOf(e.code);
+  if (ua === 'cam' || ua === 'use' || ua === 'flash') releaseKey(e.code, ua === 'use' ? interactUp : null);
 });
 addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
@@ -2524,6 +2590,8 @@ function bindBtn(id, down, up) {
   bindBtn('bE', interactDown, interactUp);
   bindBtn('bF', toggleFlash);
   bindBtn('bCam', toggleMonitor);
+  bindBtn('bV', cycleView);
+  bindBtn('bO', toggleOrbit);
   bindBtn('bRun', () => { touchRun = !touchRun; $('bRun').style.background = touchRun ? 'rgba(255,255,255,.45)' : ''; });
 }
 
@@ -2557,11 +2625,12 @@ function update(dt) {
   mpDerive();
   if (G.state === 'playing') {
     // movimento (WASD)
+    if (isOrbit()) P.pitch += (0 - P.pitch) * Math.min(1, dt * 6);
     G.sprinting = false;
     if (!G.monitor && !G.busy && !G.dead && !G.cfg) {
-      const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joy.y;
-      const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
-      const want = !!(f || s), runKey = keys.ShiftLeft || keys.ShiftRight || touchRun;
+      const f = (kdown('fwd') ? 1 : 0) - (kdown('back') ? 1 : 0) - joy.y;
+      const s = (kdown('right') ? 1 : 0) - (kdown('left') ? 1 : 0) + joy.x;
+      const want = !!(f || s), runKey = kdown('run') || touchRun;
       const run = runKey && want && G.stamina > 0 && !G.tired;
       G.sprinting = run;
       if (run) { G.stamina = Math.max(0, G.stamina - 20 * dt); G.stamT = 0.9; if (G.stamina <= 0) G.tired = true; }
@@ -2569,8 +2638,11 @@ function update(dt) {
       if (want) {
         const len = Math.hypot(f, s);
         const step = (G.tired ? 1.8 : run ? CONFIG.runSpeed : CONFIG.walkSpeed) * dt / Math.max(1, len);
-        const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
-        movePlayer((-sy * f + cy * s) * step, (-cy * f - sy * s) * step);
+        const ref = isOrbit() ? P.oyaw : P.yaw;
+        const sy = Math.sin(ref), cy = Math.cos(ref);
+        const vx = -sy * f + cy * s, vz = -cy * f - sy * s;
+        movePlayer(vx * step, vz * step);
+        if (isOrbit()) P.yaw += angDiff(Math.atan2(-vx, -vz), P.yaw) * Math.min(1, dt * 12);   // o corpo vira para onde anda
         P.bob += dt * (run ? 11 : 8);
       }
     }
@@ -2669,6 +2741,46 @@ function update(dt) {
   }
 }
 
+/* ===== PERSPECTIVA (F5) e CÂMERA 360° ===== */
+G.view = 0; G.orbit = false;
+const thirdPerson = () => G.view > 0 && G.state === 'playing' && !G.monitor && !G.dead;
+const isOrbit = () => G.orbit && thirdPerson();
+const VIEW_NAMES = ['Primeira pessoa', 'Terceira pessoa (atrás)', 'Terceira pessoa (frente)'];
+function cycleView() {
+  if (G.state !== 'playing' || G.monitor || G.dead) return;
+  G.view = (G.view + 1) % 3;
+  if (G.view === 0) G.orbit = false;
+  toast(VIEW_NAMES[G.view]);
+  syncViewUI();
+}
+function toggleOrbit() {
+  if (G.state !== 'playing' || G.monitor || G.dead) return;
+  if (G.view === 0) G.view = 1;
+  G.orbit = !G.orbit;
+  if (G.orbit) { P.oyaw = P.yaw; P.opitch = 0.25; }
+  toast(G.orbit ? 'Câmera 360° ligada' : 'Câmera 360° desligada');
+  syncViewUI();
+}
+function syncViewUI() {
+  const c = $('cross'); if (c) c.style.visibility = G.view > 0 ? 'hidden' : '';
+  const o = $('bO'); if (o) o.style.background = G.orbit ? 'rgba(255,255,255,.45)' : '';
+}
+let selfAv = null;
+function updateSelfAvatar() {
+  const show = thirdPerson();
+  if (!show) { if (selfAv) selfAv.g.visible = false; return; }
+  const info = mpInfo(MP.role ? MP.myId : 'host'), nm = PROF.name || 'Jogador', col = info.color | 0;
+  if (!selfAv || selfAv.sk !== PROF.sk || selfAv.color !== col) {
+    if (selfAv) scene.remove(selfAv.g);
+    selfAv = mpMakeAvatar('self', col, nm, PROF.sk);
+    selfAv.label.visible = false;
+  }
+  selfAv.g.visible = true;
+  selfAv.g.position.set(P.x, 0, P.z);
+  selfAv.g.rotation.y = P.yaw + Math.PI;
+  selfAv.lamp.visible = selfAv.beam.visible = !!G.flash;
+  selfAv.beam.rotation.x = -P.pitch;
+}
 function setCameraPose() {
   if (G.monitor) {
     const c = CAMS[G.cam];
@@ -2680,8 +2792,27 @@ function setCameraPose() {
   } else {
     const sk = G.shake * 0.05;
     camera.position.set(P.x + (Math.random() - 0.5) * sk, P.eye + Math.sin(P.bob) * 0.025 + (Math.random() - 0.5) * sk, P.z + (Math.random() - 0.5) * sk);
-    camera.rotation.set(P.pitch, P.yaw, 0);
+    if (thirdPerson()) {
+      const orb = isOrbit();
+      let cy = orb ? P.oyaw : P.yaw, cpch = orb ? P.opitch : P.pitch;
+      if (G.view === 2 && !orb) { cy += Math.PI; cpch = -cpch; }
+      cpch = clamp(cpch, -1.2, 1.2);
+      const tx = P.x, ty = P.eye - 0.1, tz = P.z, cp = Math.cos(cpch);
+      const dx = -Math.sin(cy) * cp, dy = Math.sin(cpch), dz = -Math.cos(cy) * cp;   // para onde a câmera olha
+      let dist = 2.8;
+      if (!occluders) buildOccluders();
+      ray.ray.origin.set(tx, ty, tz); ray.ray.direction.set(-dx, -dy, -dz); ray.far = dist + 0.2;
+      const hs = ray.intersectObjects(occluders, false);
+      ray.far = Infinity;
+      for (const h of hs) { if (h.object.userData.robot) continue; dist = Math.max(0.35, Math.min(dist, h.distance - 0.2)); break; }
+      let py = ty - dy * dist;
+      const maxY = G.loc === 'out' ? 6 : 2.9;
+      if (py < 0.3 || py > maxY) { const ny = clamp(py, 0.3, maxY); if (Math.abs(dy) > 0.01) dist = Math.max(0.35, dist * (ny - ty) / (py - ty)); py = ny; }
+      camera.position.set(tx - dx * dist, py, tz - dz * dist);
+      camera.rotation.set(cpch, cy, 0);
+    } else camera.rotation.set(P.pitch, P.yaw, 0);
   }
+  updateSelfAvatar();
   camera.updateMatrixWorld();
 }
 
@@ -2696,15 +2827,15 @@ function updatePrompt() {
     } else {
       const h = pick();
       if (h) {
-        if (h.kind === 'door') txt = '[E] ' + (doors[h.side].closed ? 'Abrir' : 'Fechar') + ' porta';
-        else if (h.kind === 'light') txt = '[E] Segurar luz do corredor';
-        else if (h.kind === 'monitor') txt = '[E] Abrir câmeras';
-        else if (h.kind === 'nose') txt = '[E] Apertar o nariz';
-        else if (h.kind === 'battery') txt = '[E] Pegar pilha';
-        else if (h.kind === 'enter') txt = G.dawn ? 'Seu turno acabou' : '[E] Entrar na pizzaria';
-        else if (h.kind === 'lobbydoor') txt = G.dawn ? '[E] Sair da pizzaria' : 'Portas trancadas até as 6 AM';
-        else if (h.kind === 'car') txt = G.dawn ? '[E] Ir para casa' : 'Seu carro';
-        else if (h.kind === 'gen') txt = G.powerOut ? '[E] Segurar para ligar o gerador' : 'Gerador (energia ligada)';
+        if (h.kind === 'door') txt = '['+kn('use')+'] ' + (doors[h.side].closed ? 'Abrir' : 'Fechar') + ' porta';
+        else if (h.kind === 'light') txt = '['+kn('use')+'] Segurar luz do corredor';
+        else if (h.kind === 'monitor') txt = '['+kn('use')+'] Abrir câmeras';
+        else if (h.kind === 'nose') txt = '['+kn('use')+'] Apertar o nariz';
+        else if (h.kind === 'battery') txt = '['+kn('use')+'] Pegar pilha';
+        else if (h.kind === 'enter') txt = G.dawn ? 'Seu turno acabou' : '['+kn('use')+'] Entrar na pizzaria';
+        else if (h.kind === 'lobbydoor') txt = G.dawn ? '['+kn('use')+'] Sair da pizzaria' : 'Portas trancadas até as 6 AM';
+        else if (h.kind === 'car') txt = G.dawn ? '['+kn('use')+'] Ir para casa' : 'Seu carro';
+        else if (h.kind === 'gen') txt = G.powerOut ? '['+kn('use')+'] Segurar para ligar o gerador' : 'Gerador (energia ligada)';
       }
     }
   }
@@ -2774,7 +2905,7 @@ const mpCleanName = n => String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 
 /* ---------- perfil (nome + imagem) ---------- */
 const AVRE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
 const avOk = s => typeof s === 'string' && s.length < 14000 && AVRE.test(s);
-const PROF = { name: '', av: '', sk: '1,-1,0,0' };
+const PROF = { name: '', av: '', sk: '1,-1,0,0', g: '' };
 const SKIN_TONES = ['#f1d5b5', '#e8c9a0', '#d9a066', '#b8793c', '#8d5524', '#5a3a22'];
 const PANTS = ['#2a2a3a', '#1f3a6b', '#4a3320', '#555555', '#7a1f1f', '#1f5a3a'];
 const HATS = ['Nenhum', 'Boné', 'Cartola', 'Orelhas', 'Antena'];
@@ -2786,6 +2917,7 @@ try {
   PROF.name = String(o.name || localStorage.getItem('fnaf3d-name') || '').replace(/[<>&"]/g, '').trim().slice(0, 14);
   PROF.av = avOk(o.av) ? o.av : '';
   PROF.sk = skOk(o.sk) ? o.sk : '1,-1,0,0';
+  PROF.g = typeof o.g === 'string' ? o.g.replace(/[<>&"]/g, '').slice(0, 40) : '';
 } catch (e) {}
 function profSave() { try { localStorage.setItem('fnaf3d-prof', JSON.stringify(PROF)); localStorage.setItem('fnaf3d-name', PROF.name); } catch (e) {} }
 const animAvCache = {};
@@ -2815,6 +2947,55 @@ function drawSkinPreview() {
     else if (K.h === 3) { R('#8b5a2b', 27, 21, 10, 10); R('#8b5a2b', 59, 21, 10, 10); }
     else if (K.h === 4) { R('#999', 46, 10, 4, 18); R('#ff3b3b', 43, 4, 10, 8); }
   } catch (e) {}
+}
+/* ---------- login com Google (opcional; só no site, não no APK/EXE) ---------- */
+const GOOGLE_CLIENT_ID = '';   // opcional: cole aqui o seu Client ID do Google (ou informe no perfil, dentro do jogo)
+const GCID_KEY = 'fnaf3d-gcid';
+const gcid = () => { if (GOOGLE_CLIENT_ID) return GOOGLE_CLIENT_ID; try { return localStorage.getItem(GCID_KEY) || ''; } catch (e) { return ''; } };
+const gcidOk = v => /^[0-9A-Za-z._-]{10,120}\.apps\.googleusercontent\.com$/.test(v);
+function googleJwt(t) {
+  const p = String(t).split('.')[1]; if (!p) return null;
+  const b = p.replace(/-/g, '+').replace(/_/g, '/'), pad = b + '==='.slice((b.length + 3) % 4);
+  try { return JSON.parse(decodeURIComponent(escape(atob(pad)))); } catch (e) { return null; }
+}
+function googleDone(resp) {
+  const u = resp && resp.credential ? googleJwt(resp.credential) : null;
+  if (!u) { MP.status = 'Não consegui entrar com o Google.'; mpRender(); return; }
+  // só guardamos nome e foto neste aparelho; o e-mail e o token são descartados
+  PROF.g = String(u.name || u.given_name || 'Google').replace(/[<>&"]/g, '').slice(0, 40);
+  if (!PROF.name) PROF.name = mpCleanName(u.given_name || u.name);
+  profSave(); MP.status = '';
+  const pic = typeof u.picture === 'string' && /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//.test(u.picture) ? u.picture : '';
+  if (!pic) { mpRender(); return; }
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      c.getContext('2d').drawImage(im, 0, 0, 64, 64);
+      const d = c.toDataURL('image/jpeg', 0.72);
+      if (avOk(d)) { PROF.av = d; profSave(); }
+    } catch (e) {}
+    mpRender();
+  };
+  im.onerror = () => mpRender();
+  im.src = pic;
+  mpRender();
+}
+let googleLoading = null;
+function googleShow() {
+  const el = $('gBtn'), id = gcid();
+  if (!el || !id || PROF.g || IN_APP) return;
+  const go = () => { try { window.google.accounts.id.initialize({ client_id: id, callback: googleDone }); window.google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'pt-BR' }); } catch (e) { el.textContent = 'Não foi possível carregar o login do Google.'; } };
+  if (window.google && window.google.accounts) { go(); return; }
+  if (!googleLoading) googleLoading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  googleLoading.then(go, () => { googleLoading = null; el.textContent = 'Sem internet ou login do Google bloqueado.'; });
+}
+function googleBlock() {
+  if (PROF.g) return '<h3>Conta Google</h3><p>Conectado como <b>' + esc(PROF.g) + '</b>. <button class="mb mini" data-mp="gout">SAIR DA CONTA</button></p>';
+  if (IN_APP) return '<h3>Conta Google</h3><p><small>O login com Google não funciona no app (APK/EXE). Use o jogo pelo site.</small></p>';
+  if (gcid()) return '<h3>Conta Google</h3><div id="gBtn"></div><p><small>Só o seu nome e foto ficam salvos neste aparelho. Seu e-mail não é guardado nem enviado a ninguém. <a href="#" data-mp="gidclear" style="color:#ffd84a">trocar Client ID</a></small></p>';
+  return '<h3>Conta Google</h3><p><small>Para ativar, crie um Client ID no Google Cloud (tipo "Aplicativo da Web"), autorize o endereço deste site e cole aqui:</small></p>' +
+    '<p><input id="gcidIn" placeholder="xxxx.apps.googleusercontent.com" style="width:100%;box-sizing:border-box"></p><button class="mb" data-mp="gid">SALVAR CLIENT ID</button>';
 }
 function avImg(src, color) { return avOk(src) ? '<img class="av" src="' + src + '" alt="">' : '<i style="background:' + MPCOL[(color | 0) % 10] + '"></i>'; }
 function profLoadFile(file) {
@@ -3317,10 +3498,11 @@ function mpRender() {
       '<p>Toque num animatrônico, ou escolha uma foto do seu aparelho:</p>' +
       '<label class="mb" style="text-align:center">📷 ESCOLHER IMAGEM<input type="file" accept="image/*" id="profFile" style="display:none"></label>' +
       '<p>Sua imagem aparece para os outros jogadores da sala.' + (MP.role ? ' Mudanças valem a partir da próxima sala.' : '') + '</p>' +
+      googleBlock() +
       '<button class="mb main" data-mp="profsave">SALVAR</button>';
     if (MP.status) ph += '<p class="st">' + esc(MP.status) + '</p>';
     $('mpBody').innerHTML = ph;
-    drawSkinPreview();
+    drawSkinPreview(); googleShow();
     return;
   }
   const prevCode = $('mpCode') ? $('mpCode').value : (MP.ui.code || '');
@@ -3360,7 +3542,7 @@ function mpHostStart() {
 }
 
 /* ===== BOOT ===== */
-window.FNAF = { mpKick, mpTransfer, mpMakeAvatar, skinParse, skinSet, drawSkinPreview, PROF, mpRoster, beginNight, showMenu, toggleDoor, takeBattery, batteries, canInteract, MP, mpCreate, mpJoin, mpHostStart, mpLeave, mpSnap, setInputMode, getTouch: () => TOUCH, CFG, openSettings, closeSettings, OX, OUT, NAV, ROBOT, transition, enterPizzeria, exitPizzeria, dawnNow, goHome, pick, CONFIG, G, P, ROOMS, CAMS, GRAPH, ANCHORS, COL, doors, scene, camera, Animatronics, lose, win };
+window.FNAF = { cycleView, toggleOrbit, setCameraPose, G, P, actOf, kn, kdown, keyName, googleJwt, googleDone, googleBlock, mpKick, mpTransfer, mpMakeAvatar, skinParse, skinSet, drawSkinPreview, PROF, mpRoster, beginNight, showMenu, toggleDoor, takeBattery, batteries, canInteract, MP, mpCreate, mpJoin, mpHostStart, mpLeave, mpSnap, setInputMode, getTouch: () => TOUCH, CFG, openSettings, closeSettings, OX, OUT, NAV, ROBOT, transition, enterPizzeria, exitPizzeria, dawnNow, goHome, pick, CONFIG, G, P, ROOMS, CAMS, GRAPH, ANCHORS, COL, doors, scene, camera, Animatronics, lose, win };
 if (TOUCH) root.classList.add('touch');
 loadGame();
 applyCfg();
