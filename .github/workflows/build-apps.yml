@@ -39,6 +39,16 @@ jobs:
           # tela deitada e em tela cheia
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           sed -i 's#</style>#<item name="android:windowFullscreen">true</item></style>#' android/app/src/main/res/values/styles.xml
+      - name: Usar sempre a mesma chave de assinatura (para o APK novo instalar por cima do antigo)
+        run: |
+          if [ -f fnaf-chave.keystore ]; then
+            mkdir -p ~/.android
+            cp fnaf-chave.keystore ~/.android/debug.keystore
+          else
+            echo "::warning::fnaf-chave.keystore não encontrado: o APK será assinado com uma chave nova e não instalará por cima do antigo"
+          fi
+          # cada versão com número maior que a anterior
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
       - name: Compilar o APK
         working-directory: android
         run: ./gradlew assembleDebug
