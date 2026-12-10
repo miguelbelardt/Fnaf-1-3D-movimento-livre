@@ -225,6 +225,7 @@
     <select id="c_res"><option value="0.5">Baixa (mais rápido)</option><option value="0.75">Média</option><option value="1">Alta</option></select></label>
   <label class="chk"><input type="checkbox" id="c_invy"> Inverter eixo Y (olhar)</label>
   <div id="keysBox" style="display:none"></div>
+  <button class="mb" data-s="prog">💾 EXPORTAR / IMPORTAR PROGRESSO</button>
   <button class="mb" data-s="keys" id="s_keys">⌨ CONFIGURAR TECLAS</button>
   <button class="mb main" data-s="close">▶ CONTINUAR</button>
   <button class="mb" data-s="room" id="s_room">👥 SALA</button>
@@ -260,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v41';   // a cada atualização, só mude este número
+const VERSION = 'v42';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -1976,7 +1977,7 @@ function openHelp() {
 }
 function closeHelp() { $('helpWin').style.display = 'none'; }
 $('helpX').addEventListener('click', closeHelp);
-$('mpX').addEventListener('click', () => { $('mpWin').style.display = 'none'; MP.ui.prof = false; });
+$('mpX').addEventListener('click', () => { $('mpWin').style.display = 'none'; MP.ui.prof = false; MP.ui.prog = false; });
 $('mpBody').addEventListener('change', e => {
   if (e.target && e.target.id === 'mpMax2' && MP.role === 'host') { MP.max = Math.max(2, Math.min(5, +e.target.value | 0)); mpRoster(); if (G.state === 'menu') showMenu(); }
   else if (e.target && e.target.id === 'profFile') {
@@ -1993,6 +1994,8 @@ $('mpBody').addEventListener('click', e => {
   if (!b) return;
   const a = b.dataset.mp;
   if (a === 'prof') { MP.ui.prof = true; mpRender(); return; }
+  if (a === 'progcopy') { const t = $('progOut'); try { navigator.clipboard.writeText(t.value); MP.status = 'Código copiado!'; } catch (er) { try { t.select(); document.execCommand('copy'); MP.status = 'Código copiado!'; } catch (e2) { MP.status = 'Selecione o texto e copie.'; } } mpRender(); return; }
+  if (a === 'progimp') { const er = progImport($('progIn').value); MP.status = er || 'Progresso importado! Noite ' + G.night + '.'; mpRender(); if (!er && G.state === 'menu') showMenu(); return; }
   if (a === 'gout') { PROF.g = ''; profSave(); mpRender(); return; }
   if (a === 'gid') { const v = ($('gcidIn') && $('gcidIn').value || '').trim(); if (gcidOk(v)) { try { localStorage.setItem(GCID_KEY, v); } catch (e) {} MP.status = ''; } else MP.status = 'Esse Client ID não parece válido.'; mpRender(); return; }
   if (a === 'gidclear') { try { localStorage.removeItem(GCID_KEY); } catch (e) {} mpRender(); return; }
@@ -2048,6 +2051,31 @@ const HELP_TOUCH =
   '<p><b>Robôs:</b> <b>Barão</b> só anda quando você NÃO olha · <b>Zig</b> é atraído pela lanterna · <b>Pipoca</b> acelera com barulho · ' +
   '<b>Rex</b> corre até você: feche a porta!</p>';
 
+/* ---- exportar / importar progresso (código de texto para levar a outro aparelho) ---- */
+function progExport() {
+  const o = { v: 1, s: { night: G.night, best: G.best }, p: { name: PROF.name, av: PROF.av, sk: PROF.sk, g: PROF.g }, c: { sens: CFG.sens, tsens: CFG.tsens, fov: CFG.fov, vol: CFG.vol, res: CFG.res, invY: CFG.invY, keys: CFG.keys } };
+  return 'FN1.' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+}
+function progImport(code) {
+  let o;
+  try { o = JSON.parse(decodeURIComponent(escape(atob(String(code).trim().replace(/^FN1\./, ''))))); } catch (e) { return 'Código inválido.'; }
+  if (!o || o.v !== 1 || !o.s || !o.p) return 'Código inválido.';
+  const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : d;
+  G.night = Math.round(num(o.s.night, 1, 99, 1)); G.best = Math.max(G.night, Math.round(num(o.s.best, 1, 99, 1)));
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ night: G.night, best: G.best })); } catch (e) {}
+  PROF.name = String(o.p.name || '').replace(/[<>&"]/g, '').trim().slice(0, 14);
+  PROF.av = avOk(o.p.av) ? o.p.av : '';
+  PROF.sk = skOk(o.p.sk) ? o.p.sk : '1,-1,0,0';
+  PROF.g = typeof o.p.g === 'string' ? o.p.g.replace(/[<>&"]/g, '').slice(0, 40) : '';
+  profSave();
+  if (o.c && typeof o.c === 'object') {
+    CFG.sens = num(o.c.sens, 0.3, 3, CFG.sens); CFG.tsens = num(o.c.tsens, 0.3, 3, CFG.tsens); CFG.fov = num(o.c.fov, 55, 100, CFG.fov);
+    CFG.vol = num(o.c.vol, 0, 1, CFG.vol); CFG.res = [0.5, 0.75, 1].indexOf(o.c.res) >= 0 ? o.c.res : CFG.res; CFG.invY = !!o.c.invY;
+    if (o.c.keys && typeof o.c.keys === 'object') for (const a in KEYS_DEF) if (typeof o.c.keys[a] === 'string' && /^[A-Za-z0-9]{1,16}$/.test(o.c.keys[a])) CFG.keys[a] = o.c.keys[a];
+    saveCfg(); applyCfg();
+  }
+  return '';
+}
 /* ---- progresso salvo ---- */
 const SAVE_KEY = 'fnaf3d-livre-save';
 function loadGame() {
@@ -2312,6 +2340,7 @@ setEl.addEventListener('click', e => {
   else if (a === 'keys') { const b = $('keysBox'); const on = b.style.display === 'none'; b.style.display = on ? 'block' : 'none'; rebind = null; if (on) renderKeys(); }
   else if (a === 'full') { try { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen).call(d); } catch (er) {} }
   else if (a === 'defaults') { Object.assign(CFG, CFG_DEF, { keys: Object.assign({}, KEYS_DEF) }); renderKeys(); syncCfgUI(); applyCfg(); saveCfg(); }
+  else if (a === 'prog') { G.cfg = false; setEl.style.display = 'none'; unlock(); mpOpenWin(); MP.ui.prog = true; mpRender(); }
   else if (a === 'room') { G.cfg = false; setEl.style.display = 'none'; unlock(); mpOpenWin(); }
   else if (a === 'restart') { if (MP.role === 'guest') { toast('Só o host pode reiniciar a noite'); return; } G.cfg = false; setEl.style.display = 'none'; beginNight(); }
   else if (a === 'menu') { G.cfg = false; setEl.style.display = 'none'; unlock(); if (MP.role) { if (typeof confirm === 'function' && !confirm('Sair da sala multiplayer?')) { setEl.style.display = 'flex'; G.cfg = true; return; } mpLeave(); } showMenu(); }
@@ -3534,6 +3563,15 @@ function mpCloseWin() { $('mpWin').style.display = 'none'; }
 function mpRender() {
   const w = $('mpWin');
   if (!w || w.style.display !== 'flex') return;
+  if (MP.ui.prog) {
+    $('mpBody').innerHTML = '<h2>PROGRESSO</h2><p>Seu código (noite, perfil e configurações). Copie e guarde, ou cole em outro aparelho:</p>' +
+      '<textarea id="progOut" readonly rows="4" style="width:100%;box-sizing:border-box;font-size:11px">' + esc(progExport()) + '</textarea>' +
+      '<button class="mb main" data-mp="progcopy">COPIAR CÓDIGO</button>' +
+      '<h3>Importar</h3><p>Cole um código aqui (isso substitui o progresso deste aparelho):</p>' +
+      '<textarea id="progIn" rows="3" style="width:100%;box-sizing:border-box;font-size:11px" placeholder="FN1...."></textarea>' +
+      '<button class="mb" data-mp="progimp">IMPORTAR</button>' + (MP.status ? '<p class="st">' + esc(MP.status) + '</p>' : '');
+    return;
+  }
   if (MP.ui.prof) {
     const nameNow = $('profName') ? $('profName').value : PROF.name;
     let ph = '<h2>PERFIL</h2><p>Seu nome: <input id="profName" maxlength="14" value="' + esc(nameNow) + '" placeholder="Jogador"></p>' +
