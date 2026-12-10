@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FNaF 1 3D — Atualizador</title>
+<style>body{margin:0;background:#0a0612;color:#fff;font-family:"Courier New",monospace;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}
+button{background:#ffd84a;color:#000;border:0;border-radius:4px;padding:12px 20px;font:bold 18px "Courier New",monospace;margin-top:14px}</style></head>
+<body><div id="m"><h2>FNaF 1 3D</h2><p id="s">Buscando a versão mais recente…</p></div>
+<script>
+/* Arquivo mínimo: baixa sempre a versão mais nova do jogo e abre. Só precisa dele uma vez; o jogo em si nunca fica desatualizado. */
+var URL_JOGO = 'https://miguelbelardt.github.io/Fnaf-1-3D-movimento-livre/fnaf-1-3D.html';
+function erro(t) { document.getElementById('m').innerHTML = '<h2>FNaF 1 3D</h2><p>' + t + '</p><button onclick="location.reload()">TENTAR DE NOVO</button>'; }
+fetch(URL_JOGO + '?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (h) {
+  var v = /const VERSION = '(v\d+)'/.exec(h);
+  document.getElementById('s').textContent = 'Abrindo ' + (v ? v[1] : 'o jogo') + '…';
+  location.replace(URL_JOGO + '?v=' + (v ? v[1] : Date.now()) + '&_=' + Date.now());
+}).catch(function () { erro('Não consegui baixar o jogo. Verifique a internet.'); });
+</script></body></html>
