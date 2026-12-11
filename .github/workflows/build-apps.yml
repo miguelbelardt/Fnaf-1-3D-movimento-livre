@@ -5,6 +5,11 @@ name: Gerar APK e EXE
 
 on:
   workflow_dispatch:
+  push:
+    paths: ['fnaf-1-3D.html']   # sobe o jogo novo -> gera APK/EXE sozinho
+
+permissions:
+  contents: write
 
 env:
   JOGO: fnaf-1-3D.html
@@ -94,11 +99,12 @@ jobs:
           }
           JSON
           cat > app/main.js <<'JS'
-          const { app, BrowserWindow, Menu } = require('electron');
+          const { app, BrowserWindow, Menu, shell } = require('electron');
           function criar() {
             Menu.setApplicationMenu(null);
             const w = new BrowserWindow({ width: 1280, height: 720, backgroundColor: '#000000', autoHideMenuBar: true, title: 'FNaF 1 3D' });
             w.loadFile('www/index.html');
+            w.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
             w.webContents.on('before-input-event', (e, i) => {
               if (i.type === 'keyDown' && i.key === 'F11') { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); }
             });
@@ -115,3 +121,25 @@ jobs:
         with:
           name: FNaF-1-3D-EXE
           path: app/dist/FNaF-1-3D.exe
+
+  publicar:
+    name: Publicar downloads (botão de atualizar do jogo)
+    needs: [apk, exe]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: saida
+      - name: Nomes fixos
+        run: |
+          mkdir pub
+          cp saida/FNaF-1-3D-APK/app-debug.apk pub/FNaF-1-3D.apk
+          cp saida/FNaF-1-3D-EXE/FNaF-1-3D.exe pub/FNaF-1-3D.exe
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: jogo-atual
+          name: FNaF 1 3D - versão atual
+          make_latest: true
+          files: |
+            pub/FNaF-1-3D.apk
+            pub/FNaF-1-3D.exe
