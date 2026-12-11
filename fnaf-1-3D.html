@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v42';   // a cada atualização, só mude este número
+const VERSION = 'v48';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -334,6 +334,11 @@ function tex(w, h, draw) {
   t.anisotropy = 4;
   return t;
 }
+function starShape(g, cx, cy, R, r, pts) {
+  g.beginPath();
+  for (let i = 0; i < pts * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / pts, rr = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+  g.closePath();
+}
 const checker = (a, b) => tex(64, 64, (g, w, h) => {
   g.fillStyle = a; g.fillRect(0, 0, w, h);
   g.fillStyle = b; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2);
@@ -348,9 +353,9 @@ const FL = { uFl: { value: 0 }, uFc: { value: new THREE.Vector2(Math.cos(0.62), 
 function flashPatch(m) {
   m.extensions = Object.assign(m.extensions || {}, { derivatives: true });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uFl = FL.uFl; sh.uniforms.uFc = FL.uFc; sh.uniforms.uFp = FL.uFp; sh.uniforms.uFd = FL.uFd;
+    sh.uniforms.uFl = FL.uFl; sh.uniforms.uFc = FL.uFc; sh.uniforms.uFp = FL.uFp; sh.uniforms.uFd = FL.uFd; sh.uniforms.uBoost = { value: m.userData.boost || 1 };
     sh.vertexShader = 'varying vec3 vFV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFV = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uFl; uniform vec2 uFc; uniform vec3 uFp; uniform vec3 uFd; varying vec3 vFV;\n' + sh.fragmentShader.replace('#include <envmap_fragment>',
+    sh.fragmentShader = 'uniform float uFl; uniform vec2 uFc; uniform vec3 uFp; uniform vec3 uFd; uniform float uBoost; varying vec3 vFV;\n' + sh.fragmentShader.replace('#include <envmap_fragment>',
       `#include <envmap_fragment>
       if (uFl > 0.001) {
         vec3 fr = vFV - uFp; float fd = length(fr); vec3 fv = fr / max(fd, 0.001);
@@ -358,7 +363,7 @@ function flashPatch(m) {
         float nl = max(dot(fn, -fv), 0.0);
         float sp = smoothstep(uFc.x, uFc.y, dot(fv, uFd)); sp *= sp;
         float at = clamp(1.0 - fd / 24.0, 0.0, 1.0) / (1.0 + 0.05 * fd * fd);
-        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.94, 0.8) * uFl * sp * at * (0.3 + 0.7 * nl) * 3.6;
+        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.94, 0.8) * uFl * sp * at * (0.3 + 0.7 * nl) * 3.6 * uBoost;
       }`);
   };
   return m;
@@ -432,6 +437,32 @@ function plane(w, d, y, x, z, mat, down) {
   const m = new THREE.Mesh(g, mat);
   m.rotation.x = down ? Math.PI / 2 : -Math.PI / 2;
   m.position.set(x, y, z);
+  scene.add(m);
+  return m;
+}
+// teia de aranha no canto (flip: o canto fica à direita da peça, vista de frente)
+let webTex = null;
+function cobweb(x, y, z, ry, size, flip) {
+  if (!webTex) webTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.strokeStyle = 'rgba(225,225,230,0.85)'; g.lineWidth = 1.4;
+    const N = 6;
+    for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI / 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 126, Math.sin(a) * 126); g.stroke(); }
+    for (let r = 1; r <= 5; r++) {   // fios entre os raios, com a barriga caída da teia
+      const R = r * 24;
+      g.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI / 2, rr = R * (i % 2 ? 0.88 : 1) + (i === 0 || i === N ? 0 : -3);
+        const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  })();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), L({ map: webTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.y = ry; if (flip) m.scale.x = -1;
+  m.userData.noOcc = true;
   scene.add(m);
   return m;
 }
@@ -517,7 +548,12 @@ Object.assign(M, {
   chairR:    L({ color: 0xb02a2a }),
   chairB:    L({ color: 0x2a48b0 }),
   tableTop:  L({ color: 0xdcdcf0 }),
-  curtainP:  L({ color: 0x6a3d9a }),
+  curtainP:  L({ map: tex(128, 128, (g, w, h) => {
+    g.fillStyle = '#6a3d9a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.12)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 6, h);   // dobras
+    [[20, 22, 9], [78, 14, 7], [100, 58, 10], [38, 70, 8], [70, 100, 9], [12, 112, 6]].forEach(p => { g.fillStyle = 'rgba(235,225,255,0.32)'; starShape(g, p[0], p[1], p[2], p[2] * 0.45, 5); g.fill(); });
+  }) }),
+  floorRed:  L({ map: checker('#7a1a24', '#1c1519') }),
   sink:      L({ color: 0x2a8fd0 }),
   counter:   L({ color: 0x3f6b3a }),
   lav:       L({ color: 0x9a8fd0 }),
@@ -528,10 +564,10 @@ Object.assign(M, {
 });
 
 room('OFFICE', -2,    -2,    2,    3.4,  M.floorOffice,  M.wallOffice);   // escritório mais fundo
-room('2A',     -4.5,  -6.1, -2,   -2,    M.floorHall,    M.wallHall);     // corredor oeste (norte)
-room('2B',     -4.5,  -2,   -2,    3.4,  M.floorHall,    M.wallHall);     // corredor oeste (canto da porta)
-room('4A',      2,    -6.1,  4.5, -2,    M.floorHall,    M.wallHall);     // corredor leste (norte)
-room('4B',      2,    -2,    4.5,  3.4,  M.floorHall,    M.wallHall);     // corredor leste (canto da porta)
+room('2A',     -4.5,  -6.1, -2,   -2,    M.floorRed,    M.wallHall);     // corredor oeste (norte)
+room('2B',     -4.5,  -2,   -2,    3.4,  M.floorRed,    M.wallHall);     // corredor oeste (canto da porta)
+room('4A',      2,    -6.1,  4.5, -2,    M.floorRed,    M.wallHall);     // corredor leste (norte)
+room('4B',      2,    -2,    4.5,  3.4,  M.floorRed,    M.wallHall);     // corredor leste (canto da porta)
 room('3',      -8.5,  -4.6, -4.5, -0.4,  M.floorHall,    M.wallHall);     // closet (gerador)
 room('6',       4.5,  -6.1,  11,  -0.3,  M.floorKitchen, M.wallHall);     // cozinha
 room('1B',     -11.2, -24.8, 11,  -6.1,  M.floorDining,  M.wallDining);   // salão
@@ -660,6 +696,17 @@ function longTable(x, z, len, alongZ) {   // alongZ = comprimento no eixo z
   .forEach(t => longTable(t[0], t[1], 4.4, false));
 longTable(-6.4, -10.6, 5.0, true);
 longTable( 5.9, -10.6, 5.0, true);
+// chapéus de festa (cones coloridos) em cima das mesas
+const hatMats = [0xff4d6d, 0x4dabff, 0xffd23f, 0x6be585].map(c => L({ color: c }));
+function partyHats(x, z, len, alongZ) {
+  for (let i = 0; i < 5; i++) {
+    const o = (i - 2) * (len / 5.5), side = i % 2 ? 0.38 : -0.38;
+    const h = cyl(alongZ ? x + side : x + o, 0.92, alongZ ? z + o : z + side, 0, 0.1, 0.28, hatMats[i % 4], 8);
+    h.userData.noOcc = true;
+  }
+}
+[[-6.4, -21.4], [0, -21.4], [6.3, -21.4], [-6.4, -16.3], [0, -16.3], [6.3, -16.3], [0, -11.9]].forEach(t => partyHats(t[0], t[1], 4.4, false));
+partyHats(-6.4, -10.6, 5.0, true); partyHats(5.9, -10.6, 5.0, true);
 sign("LET'S PARTY!", 2.6, 0.8, -7.5, 1.9, -24.69, 0, '#ffd23f', '#7a1f1f');
 sign("PIZZA!", 1.6, 0.7, 5.5, 2.0, -24.69, 0, '#e8e1d0', '#b22222');
 sign("CELEBRATE!", 1.8, 0.8, -11.09, 1.9, -17.0, Math.PI / 2, '#ffd23f', '#7a1f1f');
@@ -782,6 +829,7 @@ sign("Never leave\nthe desk", 0.8, 0.5, 0.9, 1.6, 3.29, Math.PI, '#e6e6d6', '#3a
 
 /* ===== ROBÔS ORIGINAIS (modelos de primitivas) ===== */
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
+const litM = (c, b) => { const m = L({ color: c }); m.userData.boost = b || 2.5; return m; };   // não brilha sozinho; reflete a lanterna
 const ROBOT = (() => {
   const bx = (g, sx, sy, sz, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); g.add(m); return m; };
   const sp = (g, r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
@@ -796,26 +844,39 @@ const ROBOT = (() => {
     sp(g, 0.34, head, 0, 1.88, 0, 1, 1, 0.95);
     cl(g, 0.28, 0.28, 0.36, hat, 0, 2.26, 0);
     cl(g, 0.44, 0.44, 0.05, hat, 0, 2.08, 0, 16);
-    sp(g, 0.07, glowM(0xffffff), -0.13, 1.92, 0.3); sp(g, 0.07, glowM(0xffffff), 0.13, 1.92, 0.3);
-    bx(g, 0.24, 0.05, 0.04, M.dark, 0, 1.76, 0.32);
+    sp(g, 0.07, litM(0xffffff), -0.13, 1.92, 0.3); sp(g, 0.07, litM(0xffffff), 0.13, 1.92, 0.3);
+    sp(g, 0.14, L({ color: 0x7fc79c }), 0, 1.79, 0.26, 1, 0.75, 0.85);   // focinho
+    sp(g, 0.062, L({ color: 0x111114 }), 0, 1.835, 0.375);               // nariz preto
+    bx(g, 0.17, 0.03, 0.03, M.dark, 0, 1.72, 0.38);                      // boca
+    for (let i = -1; i <= 1; i += 2) bx(g, 0.15, 0.035, 0.05, M.dark, i * 0.13, 2.0, 0.29).rotation.z = -i * 0.2;   // sobrancelhas
+    cl(g, 0.29, 0.29, 0.06, hat, 0, 1.6, 0, 16);                          // gola
+    { const em = bx(g, 0.15, 0.15, 0.02, litM(0xffd23f), 0, 1.3, 0.26); em.rotation.z = Math.PI / 4; }   // emblema no peito
+    sp(g, 0.13, M.dark, -0.5, 1.6, 0); sp(g, 0.13, M.dark, 0.5, 1.6, 0);  // ombros
     g.userData.armL = limb(g, 0.18, 0.8, 0.18, head, -0.5, 1.6, 0);
     g.userData.armR = limb(g, 0.18, 0.8, 0.18, head, 0.5, 1.6, 0);
     g.userData.legL = limb(g, 0.24, 0.8, 0.24, M.dark, -0.2, 0.8, 0);
     g.userData.legR = limb(g, 0.24, 0.8, 0.24, M.dark, 0.2, 0.8, 0);
+    sp(g.userData.armL, 0.11, head, 0, -0.82, 0); sp(g.userData.armR, 0.11, head, 0, -0.82, 0);   // mãos
+    bx(g.userData.legL, 0.28, 0.1, 0.38, hat, 0, -0.77, 0.07); bx(g.userData.legR, 0.28, 0.1, 0.38, hat, 0, -0.77, 0.07);   // pés
     return g;
   };
   // Zig: robô quadrado azul com antena, braços de mola e visor
   const zig = () => {
     const g = new THREE.Group(), blue = L({ color: 0x2a8fc8 }), light = L({ color: 0x8fd6f0 });
     bx(g, 0.58, 0.85, 0.4, blue, 0, 1.25, 0);
-    bx(g, 0.2, 0.2, 0.05, glowM(0x66f0ff), 0, 1.3, 0.22);
+    bx(g, 0.2, 0.2, 0.05, litM(0x66f0ff), 0, 1.3, 0.22);
     bx(g, 0.52, 0.44, 0.44, light, 0, 1.95, 0);
-    bx(g, 0.42, 0.1, 0.05, glowM(0x66f0ff), 0, 1.98, 0.23);
-    cl(g, 0.02, 0.02, 0.45, M.metal, 0.14, 2.42, 0, 6); sp(g, 0.05, glowM(0xff3a3a), 0.14, 2.68, 0);
+    bx(g, 0.42, 0.1, 0.05, litM(0x66f0ff), 0, 1.98, 0.23);
+    cl(g, 0.02, 0.02, 0.45, M.metal, 0.14, 2.42, 0, 6); sp(g, 0.05, litM(0xff3a3a), 0.14, 2.68, 0);
     const arm = x => { const p = new THREE.Group(); p.position.set(x, 1.6, 0); for (let i = 0; i < 6; i++) bx(p, 0.14, 0.1, 0.14, i % 2 ? M.metal : blue, 0, -0.07 - i * 0.13, 0); g.add(p); return p; };
     g.userData.armL = arm(-0.42); g.userData.armR = arm(0.42);
     g.userData.legL = limb(g, 0.18, 0.82, 0.2, light, -0.15, 0.82, 0);
     g.userData.legR = limb(g, 0.18, 0.82, 0.2, light, 0.15, 0.82, 0);
+    [g.userData.armL, g.userData.armR].forEach(p => bx(p, 0.2, 0.1, 0.14, light, 0, -0.07 - 6 * 0.13 - 0.03, 0));   // garras
+    bx(g.userData.legL, 0.24, 0.08, 0.34, blue, 0, -0.78, 0.06); bx(g.userData.legR, 0.24, 0.08, 0.34, blue, 0, -0.78, 0.06);   // pés
+    for (let i = 0; i < 3; i++) bx(g, 0.18, 0.015, 0.02, M.dark, 0, 1.85 - i * 0.035, 0.225);   // grade de som (boca)
+    bx(g, 0.05, 0.05, 0.02, litM(0xff3a3a), -0.13, 1.1, 0.205); bx(g, 0.05, 0.05, 0.02, litM(0x6bff7a), 0.0, 1.1, 0.205); bx(g, 0.05, 0.05, 0.02, litM(0xffe34a), 0.13, 1.1, 0.205);   // botões
+    bx(g, 0.62, 0.06, 0.44, M.metal, 0, 1.7, 0);   // colarinho
     return g;
   };
   // Pipoca: robô redondo rosa de um olho só
@@ -823,12 +884,16 @@ const ROBOT = (() => {
     const g = new THREE.Group(), pink = L({ color: 0xd84a8a }), pale = L({ color: 0xf0a8c8 });
     sp(g, 0.5, pink, 0, 1.0, 0, 1, 1.15, 1);
     sp(g, 0.42, pale, 0, 1.92, 0);
-    sp(g, 0.16, glowM(0xffe34a), 0, 1.95, 0.36); sp(g, 0.07, M.dark, 0, 1.95, 0.5);
+    sp(g, 0.16, litM(0xffe34a), 0, 2.0, 0.34); sp(g, 0.07, M.dark, 0, 2.0, 0.48);
     sp(g, 0.11, pink, -0.36, 2.25, 0); sp(g, 0.11, pink, 0.36, 2.25, 0);
+    { const pc = L({ color: 0xfff0c0 }); sp(g, 0.13, pc, 0, 2.38, 0); sp(g, 0.1, pc, -0.15, 2.33, 0.03); sp(g, 0.1, pc, 0.15, 2.31, -0.03); sp(g, 0.08, pc, 0.04, 2.5, 0.04); }   // pipocas na cabeça
+    sp(g, 0.07, L({ color: 0xff7a9a }), -0.26, 1.85, 0.3); sp(g, 0.07, L({ color: 0xff7a9a }), 0.26, 1.85, 0.3);   // bochechas
     g.userData.armL = limb(g, 0.16, 0.6, 0.16, pale, -0.55, 1.35, 0);
     g.userData.armR = limb(g, 0.16, 0.6, 0.16, pale, 0.55, 1.35, 0);
     g.userData.legL = limb(g, 0.22, 0.45, 0.22, pale, -0.2, 0.5, 0);
     g.userData.legR = limb(g, 0.22, 0.45, 0.22, pale, 0.2, 0.5, 0);
+    sp(g.userData.armL, 0.1, pink, 0, -0.62, 0); sp(g.userData.armR, 0.1, pink, 0, -0.62, 0);   // mãos
+    { const fo = L({ color: 0xf0903a }); bx(g.userData.legL, 0.28, 0.07, 0.38, fo, 0, -0.43, 0.07); bx(g.userData.legR, 0.28, 0.07, 0.38, fo, 0, -0.43, 0.07); }   // pés
     return g;
   };
   // Rex: cão-robô enferrujado de quatro patas (o corredor)
@@ -929,13 +994,67 @@ const plush = (kind, x, y, z, yaw) => {
   });
   box(-11.75, 0.3, -19.0, 0.9, 0.6, 1.2, M.wood); box(-11.75, 0.8, -19.0, 0.6, 0.4, 0.7, cardb);
   solid(-12.2, -19.6, -11.3, -18.4);
-  sign('PERIGO\nALTA TENSÃO', 0.7, 0.5, -13.4, 1.9, -16.63, Math.PI, '#f2c230', '#222');
+  sign('PERIGO\nALTA TENSÃO', 0.7, 0.5, -13.4, 1.9, -16.63, Math.PI, '#f2c230', '#222').material.userData.boost = 3;
   // corredor oeste (ao lado da sala de segurança)
   cyl(-4.15, 0.3, 2.6, 0.22, 0.19, 0.6, M.metal, 10); solid(-4.4, 2.35, -3.9, 2.85);
   box(-4.4, 0.5, -5.6, 0.1, 0.3, 0.2, M.dark); cyl(-4.25, 0.5, -5.6, 0.08, 0.08, 0.5, red, 10);
   sign('REX!', 0.45, 0.35, -4.49, 1.6, 2.4, Math.PI / 2, '#ffe9a8', '#7a2a10');
   sign('PIPOCA', 0.45, 0.35, -4.49, 1.7, 1.5, Math.PI / 2, '#ffd0e0', '#7a1f4a');
-  sign('SAÍDA DE\nEMERGÊNCIA', 0.8, 0.3, -4.49, 2.5, 0.6, Math.PI / 2, '#1f7a34', '#f4f4f4');
+  sign('SAÍDA DE\nEMERGÊNCIA', 0.8, 0.3, -4.49, 2.5, 0.6, Math.PI / 2, '#1f7a34', '#f4f4f4').material.userData.boost = 3;
+  // rodapé xadrez (vermelho e branco) nas paredes externas dos corredores
+  const trim = (x, z0, z1, ry) => {
+    const len = z1 - z0, t = tex(32, 32, (g, w, h) => { g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#b01f2b'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); });
+    t.repeat.set(len / 0.28, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.28), L({ map: t }));
+    m.rotation.y = ry; m.position.set(x, 0.14, (z0 + z1) / 2); m.rotation.order = 'YXZ';
+    if (ry !== 0) m.rotation.y = ry;
+    m.userData.noOcc = true; scene.add(m);
+  };
+  // plano girado em Y: o comprimento corre ao longo de z
+  trim(-4.49, -6.1, -3.0, Math.PI / 2); trim(-4.49, -2.0, 3.4, Math.PI / 2); trim(4.49, -6.1, 3.4, -Math.PI / 2);
+  // estrelinhas no alto das paredes
+  const starT = tex(64, 64, (g, w, h) => { g.fillStyle = '#ffe27a'; starShape(g, 32, 34, 28, 12, 5); g.fill(); g.strokeStyle = '#fff6c8'; g.lineWidth = 3; g.stroke(); });
+  const starM = L({ map: starT, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  [[-4.49, Math.PI / 2], [4.49, -Math.PI / 2]].forEach(w => {
+    for (let i = 0; i < 8; i++) {
+      const z = -5.6 + i * 1.1 + (i % 3) * 0.12;
+      if (w[0] < 0 && z > -3.1 && z < -1.9) continue;   // vão do closet
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), starM);
+      m.position.set(w[0] + (w[0] < 0 ? 0.005 : -0.005), 2.62 + (i % 2) * 0.12, z); m.rotation.y = w[1]; m.rotation.z = (i * 0.9) % 1 - 0.5;
+      m.userData.noOcc = true; scene.add(m);
+    }
+  });
+  // desenhos de criança colados nas paredes (feitos aqui, bem simples)
+  const kidArt = k => tex(96, 128, (g, w, h) => {
+    const bgs = ['#fff4c2', '#d8f0ff', '#ffd9e6', '#e3ffd1']; g.fillStyle = bgs[k % 4]; g.fillRect(0, 0, w, h);
+    g.lineWidth = 3; g.lineCap = 'round';
+    const cols = ['#d6402f', '#2f6fd6', '#2f9e4a', '#8a4fd6'];
+    g.strokeStyle = cols[k % 4]; g.fillStyle = cols[k % 4];
+    if (k % 4 === 0) { g.beginPath(); g.arc(48, 40, 16, 0, 7); g.stroke(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(48 + Math.cos(a) * 22, 40 + Math.sin(a) * 22); g.lineTo(48 + Math.cos(a) * 32, 40 + Math.sin(a) * 32); g.stroke(); } g.fillStyle = '#2f9e4a'; g.fillRect(0, 100, w, 28); }
+    else if (k % 4 === 1) { g.strokeRect(22, 56, 52, 40); g.beginPath(); g.moveTo(16, 56); g.lineTo(48, 24); g.lineTo(80, 56); g.stroke(); g.strokeRect(42, 72, 12, 24); }
+    else if (k % 4 === 2) { g.beginPath(); g.arc(48, 34, 12, 0, 7); g.stroke(); g.beginPath(); g.moveTo(48, 46); g.lineTo(48, 82); g.moveTo(48, 56); g.lineTo(28, 70); g.moveTo(48, 56); g.lineTo(68, 70); g.moveTo(48, 82); g.lineTo(34, 108); g.moveTo(48, 82); g.lineTo(62, 108); g.stroke(); }
+    else { for (let i = 0; i < 4; i++) { g.strokeStyle = ['#d6402f', '#f2c230', '#2f9e4a', '#2f6fd6'][i]; g.beginPath(); g.arc(48, 100, 44 - i * 8, Math.PI, 0); g.stroke(); } }
+  });
+  [[-4.49, Math.PI / 2, -5.4, 1.25], [-4.49, Math.PI / 2, 0.1, 1.2], [-4.49, Math.PI / 2, 1.15, 1.05], [4.49, -Math.PI / 2, -5.3, 1.3], [4.49, -Math.PI / 2, -0.2, 1.2], [4.49, -Math.PI / 2, 2.2, 1.0], [4.49, -Math.PI / 2, 1.3, 1.25]].forEach((d, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), L({ map: kidArt(i) }));
+    m.position.set(d[0] + (d[0] < 0 ? 0.01 : -0.01), d[3], d[2]); m.rotation.y = d[1]; m.rotation.z = ((i * 7) % 5 - 2) * 0.05;
+    m.userData.noOcc = true; scene.add(m);
+  });
+  // posters e teias nos corredores da sala de segurança (fundo = parede sul, z = 3,4)
+  sign('TURNO DA\nNOITE:\nBOA SORTE!', 0.9, 1.2, -3.25, 1.6, 3.39, Math.PI, '#2b2f6b', '#ffe9a8');
+  sign('FESTA DE\nANIVERSÁRIO\nHOJE!', 0.6, 0.8, -4.49, 1.7, -4.0, Math.PI / 2, '#ff9bc0', '#5a1236');
+  sign('CANTE COM\nO BARÃO', 0.55, 0.7, -4.49, 1.7, -1.2, Math.PI / 2, '#a8c8ff', '#14305f');
+  sign('PROIBIDO\nENTRAR FORA\nDO HORÁRIO', 0.8, 0.7, 3.2, 1.8, 3.39, Math.PI, '#f2c230', '#222');
+  sign('PIZZA\nDO DIA', 0.5, 0.6, 4.49, 1.7, 0.6, -Math.PI / 2, '#ffd9a0', '#7a2a10');
+  sign('FESTA DE\nANIVERSÁRIO\nHOJE!', 0.6, 0.8, 4.49, 1.7, -4.6, -Math.PI / 2, '#9be8c0', '#0f4a2c');
+  sign('SEJA UM\nAMIGO DO ZIG', 0.55, 0.7, 4.49, 1.75, 1.9, -Math.PI / 2, '#d6b8ff', '#3a1a6b');
+  cobweb(-4.46, H - 0.28, 3.36, Math.PI, 0.56, true);       // oeste: canto do fundo com o teto (parede sul)
+  cobweb(-2.04, H - 0.28, 3.36, Math.PI, 0.56, false);
+  cobweb(-4.47, H - 0.3, 3.1, Math.PI / 2, 0.6, false);     // oeste: parede lateral, canto do fundo
+  cobweb(2.04, H - 0.28, 3.36, Math.PI, 0.56, true);        // leste
+  cobweb(4.46, H - 0.28, 3.36, Math.PI, 0.56, false);
+  cobweb(4.47, H - 0.3, 3.1, -Math.PI / 2, 0.6, true);
+  cobweb(-4.47, H - 0.3, -3.95, Math.PI / 2, 0.5, true);    // oeste: canto perto do closet
   // corredor leste: caixas no canto do fundo
   box(4.1, 0.3, 2.6, 0.7, 0.6, 0.7, cardb); box(4.1, 0.8, 2.6, 0.5, 0.4, 0.5, cardb); solid(3.7, 2.2, 4.5, 3.0);
   sign('NÃO\nCORRA!', 0.5, 0.35, 4.49, 1.6, -3.2, -Math.PI / 2, '#ffd0e0', '#7a1f4a');
@@ -960,10 +1079,104 @@ const plush = (kind, x, y, z, yaw) => {
   sign('ARR!\nSÓ OS\nCORAJOSOS', 1.0, 0.8, -13.4, 1.8, -14.09, 0, '#d8c090', '#4a2a10');
 }
 
+/* ===== MAIS DETALHES: escritório, corredores, banheiros e festa ===== */
+{
+  // rodapé xadrez (c1/c2) ao longo de uma parede (comprimento no eixo z)
+  const strip = (x, z0, z1, ry, c1, c2, h) => {
+    const len = z1 - z0, hh = h || 0.28;
+    const t = tex(32, 32, (g, w, hg) => { g.fillStyle = c1; g.fillRect(0, 0, w, hg); g.fillStyle = c2; g.fillRect(0, 0, w / 2, hg / 2); g.fillRect(w / 2, hg / 2, w / 2, hg / 2); });
+    t.repeat.set(len / hh * 0.5, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hh), L({ map: t }));
+    m.rotation.y = ry; m.position.set(x, hh / 2, (z0 + z1) / 2); m.userData.noOcc = true; scene.add(m);
+  };
+  // escritório: rodapé preto e branco nas paredes laterais (fora do vão da porta)
+  strip(-1.985, -2, 1.0, Math.PI / 2, '#f0eee6', '#15151a'); strip(-1.985, 2.0, 3.4, Math.PI / 2, '#f0eee6', '#15151a');
+  strip(1.985, -2, 1.0, -Math.PI / 2, '#f0eee6', '#15151a'); strip(1.985, 2.0, 3.4, -Math.PI / 2, '#f0eee6', '#15151a');
+  // corredor dos banheiros: rodapé verde-escuro
+  [[-22, -17.6], [-16.6, -12.6], [-11.6, -9.8]].forEach(r => strip(13.585, r[0], r[1], -Math.PI / 2, '#2a5a48', '#101414'));
+  [[-22, -19.7], [-18.7, -9.8]].forEach(r => strip(11.015, r[0], r[1], Math.PI / 2, '#2a5a48', '#101414'));
+
+  // fios pendurados na parede da frente do escritório
+  const wire = L({ color: 0x0c0c10 });
+  [[-1.75, 1.6], [-1.6, 1.3], [-0.2, 1.7], [-0.08, 1.4], [0.45, 1.5], [1.45, 1.6], [1.62, 1.3], [1.78, 1.7]].forEach((w, i) => {
+    const len = w[1], m = cyl(w[0], H - len / 2, -1.84, 0.011, 0.011, len, wire, 5);
+    m.rotation.z = ((i * 5) % 7 - 3) * 0.03; m.userData.noOcc = true;
+    const m2 = cyl(w[0] + (i % 2 ? 0.05 : -0.05), H - len - 0.17, -1.84, 0.011, 0.011, 0.35, wire, 5); m2.rotation.z = (i % 2 ? 1 : -1) * 0.3; m2.userData.noOcc = true;
+  });
+  // bolinhas de papel amassado pelo chão
+  const paper = L({ color: 0xb8b8c0 });
+  [[-1.6, 2.6], [1.5, 2.2], [0.7, -1.5], [-0.3, 2.9], [1.7, -0.3], [-3.6, 2.9], [-2.7, 1.8], [-4.1, -1.6], [3.0, 2.9], [3.9, 1.2], [2.6, -4.5], [-3.3, -5.2], [12.2, -20.5], [12.6, -14.2]].forEach((p, i) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06 + (i % 3) * 0.015, 0), paper);
+    m.position.set(p[0], 0.06, p[1]); m.rotation.set(i, i * 2, 0); m.userData.noOcc = true; scene.add(m);
+  });
+  // teias: debaixo da mesa e nos cantos das janelas do escritório
+  cobweb(1.08, 0.5, DESK_Z + 0.1, Math.PI / 2, 0.55, false);
+  cobweb(-1.975, 1.75, WIN.z1 - 0.22, Math.PI / 2, 0.45, false); cobweb(-1.975, 1.75, WIN.z0 + 0.22, Math.PI / 2, 0.45, true);
+  cobweb(1.975, 1.75, WIN.z1 - 0.22, -Math.PI / 2, 0.45, true); cobweb(1.975, 1.75, WIN.z0 + 0.22, -Math.PI / 2, 0.45, false);
+
+  // varais de estrelinhas penduradas no teto (sprites: sempre viradas para a câmera)
+  const gst = tex(64, 64, (g, w, h) => { g.fillStyle = '#ffffff'; starShape(g, 32, 34, 28, 12, 5); g.fill(); });
+  const gcols = [0xd8c27a, 0xb8c8e8, 0xe8b8d0, 0xb8e0c0, 0xe0e0e8];
+  const gmats = gcols.map(c => { const m = L({ map: gst, color: c, transparent: true, side: THREE.DoubleSide, depthWrite: false }); m.userData.boost = 2; return m; });
+  const garland = (x0, z0, x1, z1, y, sag, n) => {
+    const ry = Math.abs(x1 - x0) >= Math.abs(z1 - z0) ? 0 : Math.PI / 2;   // estrelas de frente para quem anda pelo corredor
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, sp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gmats[i % gmats.length]); sp.rotation.y = ry + ((i % 3) - 1) * 0.25; sp.userData.noOcc = true;
+      sp.position.set(x0 + (x1 - x0) * u, y - sag * 4 * u * (1 - u), z0 + (z1 - z0) * u);
+      const sc = 0.17 + (i % 3) * 0.04; sp.scale.set(sc, sc, 1); scene.add(sp);
+    }
+  };
+  [-5.2, -3.7, -0.4, 1.4, 2.9].forEach(z => { garland(-4.45, z, -2.05, z, 2.75, 0.2, 14); garland(2.05, z, 4.45, z, 2.75, 0.2, 14); });
+  [-21, -18, -15, -12].forEach(z => garland(11.05, z, 13.55, z, 2.75, 0.2, 14));
+  [-23.2, -17.5, -13].forEach((z, i) => garland(-10.8, z, 10.8, z, 2.78, 0.45, 40));
+  garland(-11, -9, -11, -24, 2.78, 0.2, 40);
+
+  // confete colado nas paredes (decalques)
+  const conf = tex(256, 128, (g, w, h) => {
+    const cs = ['#d6402f', '#2f6fd6', '#f2c230', '#8a4fd6', '#2f9e4a', '#ff7aa8'];
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = cs[i % cs.length]; g.globalAlpha = 0.7; g.save(); g.translate(Math.random() * w, Math.random() * h); g.rotate(Math.random() * 6.28);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(9, 3); g.lineTo(2, 10); g.closePath(); g.fill(); g.restore();
+    }
+  });
+  const confetti = (x, z0, z1, ry) => {
+    const len = z1 - z0, t = conf.clone(); t.needsUpdate = true; t.repeat.set(len / 2.2, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.3), L({ map: t, transparent: true, depthWrite: false }));
+    m.rotation.y = ry; m.position.set(x, 1.45, (z0 + z1) / 2); m.userData.noOcc = true; scene.add(m);
+  };
+  confetti(-4.494, -6.1, 3.4, Math.PI / 2); confetti(4.494, -6.1, 3.4, -Math.PI / 2);
+  confetti(13.594, -22, -9.8, -Math.PI / 2); confetti(11.006, -22, -9.8, Math.PI / 2);
+
+  // pizzas na parede do corredor dos banheiros
+  const pz = tex(64, 64, (g, w, h) => {
+    g.fillStyle = '#d99a3a'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
+    g.fillStyle = '#e8c36a'; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fill();
+    g.fillStyle = '#b02a22'; [[22, 22], [40, 24], [30, 38], [44, 42], [18, 40]].forEach(p => { g.beginPath(); g.arc(p[0], p[1], 5, 0, 7); g.fill(); });
+  });
+  [-21.1, -20.3, -19.5].forEach((z, i) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), L({ map: pz, transparent: true }));
+    m.position.set(13.58, 1.85 - (i % 2) * 0.1, z); m.rotation.y = -Math.PI / 2; m.userData.noOcc = true; scene.add(m);
+  });
+
+  // portas dos banheiros: batente preto e porta entreaberta (parte de baixo xadrez)
+  const frameM = L({ color: 0x0d0d11 });
+  const doorT = tex(64, 128, (g, w, h) => {
+    g.fillStyle = '#b8bcb8'; g.fillRect(0, 0, w, h / 2);
+    g.fillStyle = '#f0eee6'; g.fillRect(0, h / 2, w, h / 2);
+    g.fillStyle = '#15151a'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2 === 0) g.fillRect(x * w / 4, h / 2 + y * h / 8, w / 4, h / 8);
+    g.fillStyle = '#6a6e6a'; g.fillRect(w - 10, h * 0.42, 5, 14);
+  });
+  [[-17.6, -16.6, 1.15], [-12.6, -11.6, 0.85]].forEach(d => {
+    box(13.6, 1.2, d[0] - 0.04, 0.16, 2.4, 0.08, frameM); box(13.6, 1.2, d[1] + 0.04, 0.16, 2.4, 0.08, frameM); box(13.6, 2.34, (d[0] + d[1]) / 2, 0.16, 0.12, 1.16, frameM);
+    const pv = new THREE.Group(); pv.position.set(13.6, 0, d[0]); pv.rotation.y = d[2];
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.94), L({ map: doorT })); leaf.position.set(0, 1.1, 0.47); leaf.userData.noOcc = true; pv.add(leaf); scene.add(pv);
+  });
+}
 /* ===== PILHAS da lanterna: poucas, em poucos lugares ===== */
 const batteries = [];
 {
-  const bodyM = new THREE.MeshBasicMaterial({ color: 0x35e05a }), capM = new THREE.MeshBasicMaterial({ color: 0xffd84a });
+  const bodyM = L({ color: 0x1f7a34 }), capM = L({ color: 0xb8921f });
+  bodyM.userData.boost = 7; capM.userData.boost = 7;   // escuras no escuro; acendem quando a lanterna bate
   [[-11.9, 0.84, -24.4],    // Parts & Service (prateleira)
    [-6.8, 1.06, -0.85],     // closet (caixas)
    [8.0, 0.96, -3.0],       // cozinha (ilha)
@@ -1118,22 +1331,43 @@ const OUT = { spawn: { x: OX + 6.6, z: 13.8 }, carX: OX + 9.5, carZ: 8 };
   box(-0.65, 1.17, DESK_Z - 0.25, 0.3, 0.08, 0.2, M.dark);   // base do monitor de cima, apoiado no de baixo
   cyl(-1.0, 0.84, DESK_Z + 0.2, 0.05, 0.05, 0.12, L({ color: 0x4aa84a }), 10);   // latinha
   // cartazes na parede da frente
-  box(-1.25, 1.75, -1.895, 0.82, 1.02, 0.02, M.dark);
-  { // pôster do Barão: aperte o nariz (E) para buzinar
-    const pt = tex(256, 320, (g, w, h) => {
-      g.fillStyle = '#d8c090'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#4a2a10'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
-      g.fillStyle = '#15151a'; g.fillRect(88, 30, 80, 70); g.fillRect(60, 96, 136, 14);          // cartola
-      g.fillStyle = '#3f8f64'; g.beginPath(); g.arc(128, 160, 70, 0, 7); g.fill();               // cabeça
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(100, 140, 14, 0, 7); g.arc(156, 140, 14, 0, 7); g.fill();
-      g.fillStyle = '#111'; g.beginPath(); g.arc(104, 142, 6, 0, 7); g.arc(152, 142, 6, 0, 7); g.fill();
-      g.fillStyle = '#15151a'; g.fillRect(100, 192, 56, 8);
-      g.fillStyle = '#4a2a10'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText('BARÃO', 128, 262); g.font = 'bold 20px Arial'; g.fillText('APERTE O NARIZ!', 128, 292);
+  box(-1.25, 1.75, -1.895, 1.0, 1.0, 0.02, M.dark);
+  { // pôster dos três robôs: aperte o nariz do Barão (E) para buzinar
+    const pt = tex(384, 384, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3a1f66'); gr.addColorStop(1, '#17102e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.14)'; for (let i = 0; i < 30; i++) { g.beginPath(); g.arc((i * 97) % w, (i * 53) % 230, 2 + i % 3, 0, 7); g.fill(); }
+      g.strokeStyle = '#ffd23f'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+      g.fillStyle = '#ffd23f'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.fillText('ESTRELAS DA FESTA!', w / 2, 46);
+      const R = (c, x, y, ww, hh) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); };
+      const C = (c, x, y, r, sx, sy) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r * (sx || 1), r * (sy || 1), 0, 0, 7); g.fill(); };
+      // Zig (esquerda): robô quadrado azul com antena
+      R('#2a8fc8', 52, 232, 60, 86); R('#66f0ff', 72, 252, 20, 18); R('#8fd6f0', 54, 168, 56, 52); R('#66f0ff', 60, 188, 44, 11);
+      g.strokeStyle = '#9a9a9a'; g.lineWidth = 4; g.beginPath(); g.moveTo(96, 168); g.lineTo(96, 138); g.stroke(); C('#ff3a3a', 96, 134, 6);
+      g.strokeStyle = '#2a8fc8'; g.lineWidth = 6; [[48, 240], [116, 240]].forEach(p => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 1; i <= 6; i++) g.lineTo(p[0] + (i % 2 ? -7 : 7), p[1] + i * 11); g.stroke(); });
+      R('#8fd6f0', 62, 318, 16, 48); R('#8fd6f0', 86, 318, 16, 48);
+      // Barão (centro): cartola, rosto verde e nariz vermelho
+      R('#2f6b4a', 150, 232, 84, 94); R('#15151a', 150, 300, 84, 10);
+      R('#3f8f64', 118, 242, 22, 74); R('#3f8f64', 244, 242, 22, 74);
+      R('#15151a', 160, 322, 26, 50); R('#15151a', 198, 322, 26, 50);
+      C('#3f8f64', 192, 176, 46, 1, 1.0);
+      R('#15151a', 168, 98, 48, 54); R('#15151a', 146, 148, 92, 11);
+      C('#ffffff', 175, 166, 9); C('#ffffff', 209, 166, 9); C('#111', 177, 168, 4); C('#111', 207, 168, 4);
+      C('#7fc79c', 192, 192, 15, 1.1, 0.8); C('#111114', 192, 184, 8); C('#ffffff', 189, 181, 2);
+      R('#15151a', 176, 204, 32, 6);
+      // Pipoca (direita): redonda, rosa, um olho e bico
+      C('#d84a8a', 302, 296, 48, 1, 1.1);
+      C('#d84a8a', 270, 178, 12); C('#d84a8a', 334, 178, 12);
+      C('#f0a8c8', 302, 214, 40);
+      C('#ffe34a', 302, 208, 15); C('#15151a', 302, 210, 6);
+      R('#f0a8c8', 244, 268, 14, 46); R('#f0a8c8', 346, 268, 14, 46);
+      R('#f0a8c8', 282, 338, 16, 34); R('#f0a8c8', 308, 338, 16, 34);
+      g.fillStyle = '#fff'; g.font = 'bold 24px Arial'; g.fillText('BARÃO · ZIG · PIPOCA', w / 2, 372);
     });
-    const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), L({ map: pt }));
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), L({ map: pt }));
     poster.position.set(-1.25, 1.75, -1.88); poster.userData.noOcc = true; scene.add(poster);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0xe02020 }));
-    nose.position.set(-1.25, 1.735, -1.855); nose.userData = { kind: 'nose' };
+    // nariz do Barão em relevo (centro do pôster): aperte para buzinar
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), new THREE.MeshBasicMaterial({ color: 0x111114 }));
+    nose.position.set(-1.25, 1.75 + (0.5 - 184 / 384) * 0.9, -1.862); nose.userData = { kind: 'nose' };
     scene.add(nose); clickables.push(nose);
   }
   sign('FESTA\nTOTAL!', 0.5, 0.7, -0.45, 1.7, -1.88, 0, '#58b84a', '#143a14');
@@ -1945,7 +2179,7 @@ function closeMonitorSilent() {
 const screenEl = $('screen');
 /* ---- janela "Como jogar" (texto + retratos dos robôs) ---- */
 const PORTRAIT = {
-  baron(g) { g.fillStyle = '#3f8f64'; g.beginPath(); g.arc(48, 56, 24, 0, 7); g.fill(); g.fillStyle = '#15151a'; g.fillRect(34, 14, 28, 26); g.fillRect(22, 36, 52, 6); g.fillStyle = '#fff'; g.beginPath(); g.arc(40, 54, 5, 0, 7); g.arc(56, 54, 5, 0, 7); g.fill(); g.fillStyle = '#111'; g.fillRect(40, 70, 16, 3); },
+  baron(g) { g.fillStyle = '#3f8f64'; g.beginPath(); g.arc(48, 56, 24, 0, 7); g.fill(); g.fillStyle = '#15151a'; g.fillRect(34, 14, 28, 26); g.fillRect(22, 36, 52, 6); g.fillStyle = '#fff'; g.beginPath(); g.arc(40, 54, 5, 0, 7); g.arc(56, 54, 5, 0, 7); g.fill(); g.fillStyle = '#111'; g.fillRect(40, 70, 16, 3); g.fillStyle = '#111114'; g.beginPath(); g.arc(48, 62, 5, 0, 7); g.fill(); },
   zig(g) { g.fillStyle = '#8fd6f0'; g.fillRect(26, 34, 44, 38); g.fillStyle = '#2a8fc8'; g.fillRect(30, 72, 36, 16); g.fillStyle = '#66f0ff'; g.fillRect(31, 46, 34, 8); g.fillStyle = '#9a9a9a'; g.fillRect(52, 14, 3, 20); g.fillStyle = '#ff3a3a'; g.beginPath(); g.arc(53, 12, 4, 0, 7); g.fill(); },
   pipoca(g) { g.fillStyle = '#d84a8a'; g.beginPath(); g.arc(30, 24, 7, 0, 7); g.arc(66, 24, 7, 0, 7); g.fill(); g.fillStyle = '#f0a8c8'; g.beginPath(); g.arc(48, 52, 28, 0, 7); g.fill(); g.fillStyle = '#ffe34a'; g.beginPath(); g.arc(48, 58, 10, 0, 7); g.fill(); g.fillStyle = '#151515'; g.beginPath(); g.arc(48, 60, 4, 0, 7); g.arc(38, 44, 3, 0, 7); g.arc(58, 44, 3, 0, 7); g.fill(); },
   rex(g) { g.fillStyle = '#b8672a'; g.fillRect(22, 40, 52, 34); g.fillRect(58, 22, 22, 28); g.fillStyle = '#5a3216'; g.fillRect(70, 40, 14, 10); g.fillRect(60, 10, 6, 14); g.fillRect(72, 10, 6, 14); g.fillRect(26, 74, 10, 14); g.fillRect(60, 74, 10, 14); g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(66, 32, 3, 0, 7); g.arc(76, 32, 3, 0, 7); g.fill(); },
