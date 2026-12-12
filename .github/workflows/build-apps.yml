@@ -6,7 +6,7 @@ name: Gerar APK e EXE
 on:
   workflow_dispatch:
   push:
-    paths: ['fnaf-1-3D.html']   # sobe o jogo novo -> gera APK/EXE sozinho
+    paths: ['fnaf-1-3D.html', 'app-loader.html']   # sobe o jogo novo -> gera APK/EXE sozinho
 
 permissions:
   contents: write
@@ -32,8 +32,11 @@ jobs:
           mkdir www
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           curl -fsSL https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js -o www/peerjs.min.js
-          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' "$JOGO" > www/index.html
-          grep -q 'src="three.min.js"' www/index.html
+          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' "$JOGO" > www/game.html
+          grep -q 'src="three.min.js"' www/game.html
+          BUILT=$(grep -o "const VERSION = 'v[0-9]*'" "$JOGO" | grep -o '[0-9]*')
+          sed "s/__BUILT__/$BUILT/" app-loader.html > www/index.html
+          grep -q "var BUILT = $BUILT;" www/index.html
       - name: Criar o projeto Android
         run: |
           npm init -y
@@ -78,8 +81,11 @@ jobs:
           mkdir -p app/www
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/www/three.min.js
           curl -fsSL https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js -o app/www/peerjs.min.js
-          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' "$JOGO" > app/www/index.html
-          grep -q 'src="three.min.js"' app/www/index.html
+          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' "$JOGO" > app/www/game.html
+          grep -q 'src="three.min.js"' app/www/game.html
+          BUILT=$(grep -o "const VERSION = 'v[0-9]*'" "$JOGO" | grep -o '[0-9]*')
+          sed "s/__BUILT__/$BUILT/" app-loader.html > app/www/index.html
+          grep -q "var BUILT = $BUILT;" app/www/index.html
       - name: Criar o app do Windows
         run: |
           cat > app/package.json <<'JSON'
