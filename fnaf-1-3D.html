@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v50';   // a cada atualização, só mude este número
+const VERSION = 'v52';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -2208,6 +2208,84 @@ const PORTRAIT = {
   rex(g) { g.fillStyle = '#b8672a'; g.fillRect(22, 40, 52, 34); g.fillRect(58, 22, 22, 28); g.fillStyle = '#5a3216'; g.fillRect(70, 40, 14, 10); g.fillRect(60, 10, 6, 14); g.fillRect(72, 10, 6, 14); g.fillRect(26, 74, 10, 14); g.fillRect(60, 74, 10, 14); g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(66, 32, 3, 0, 7); g.arc(76, 32, 3, 0, 7); g.fill(); },
 };
 
+/* ===== v51: luminárias, rodapé do saguão, relógio, plantas, pôsteres e bagunça dos fundos ===== */
+{
+  const ns = m => { m.userData.noOcc = true; return m; };
+  // luminárias de teto (apagadas: só refletem a lanterna)
+  const lampBody = L({ color: 0x2a2a2e }), lampGlass = litM(0xd8d4c0, 3.5);
+  const lamp = (x, z, w) => {
+    ns(box(x, H - 0.03, z, w, 0.06, 0.28, lampBody));
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.08, 0.2), lampGlass);
+    g.rotation.x = Math.PI / 2; g.position.set(x, H - 0.065, z); ns(g); scene.add(g);
+  };
+  [[2.5, -34], [8, -34], [5, -31.8], [9, -27.5], [-6, -20], [0, -20], [6, -20], [-6, -12], [0, -12], [6, -12], [-3.25, -4], [3.25, -4], [8, -3], [12.3, -16], [-13.5, -20.5]].forEach(p => lamp(p[0], p[1], 0.9));
+  // rodapé do saguão
+  const strip2 = (x0, z0, x1, z1, c1, c2) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), hh = 0.28;
+    const t = tex(32, 32, (g, w, hg) => { g.fillStyle = c1; g.fillRect(0, 0, w, hg); g.fillStyle = c2; g.fillRect(0, 0, w / 2, hg / 2); g.fillRect(w / 2, hg / 2, w / 2, hg / 2); });
+    t.repeat.set(len / hh * 0.5, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hh), L({ map: t }));
+    m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); m.position.set((x0 + x1) / 2, hh / 2, (z0 + z1) / 2); ns(m); scene.add(m);
+  };
+  strip2(-1.99, -37.39, 10.99, -37.39, '#e8d9a8', '#7a1f1f');   // norte
+  strip2(-1.985, -37.39, -1.985, -30.52, '#e8d9a8', '#7a1f1f');
+  m_fix: {
+    const w = scene.children[scene.children.length - 1]; w.rotation.y = Math.PI / 2;   // oeste olhando para dentro
+  }
+  // relógio na parede norte do saguão
+  const clockT = tex(128, 128, (g, w, h) => {
+    g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#f4efe0'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+    g.fillStyle = '#222'; g.font = 'bold 14px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 1; i <= 12; i++) g.fillText(i, 64 + Math.sin(i * Math.PI / 6) * 42, 64 - Math.cos(i * Math.PI / 6) * 42);
+    g.strokeStyle = '#222'; g.lineWidth = 5; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(0.4) * 26, 64 - Math.cos(0.4) * 26); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(4.4) * 38, 64 - Math.cos(4.4) * 38); g.stroke();
+  });
+  const clock = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), L({ map: clockT, transparent: true }));
+  clock.position.set(4.7, 2.15, -37.385); ns(clock); scene.add(clock);
+  // pôsteres dos robôs no saguão e no salão
+  const names = { baron: 'BARÃO', zig: 'ZIG', pipoca: 'PIPOCA', rex: 'REX' }, bgs = { baron: '#1d3b2c', zig: '#16384f', pipoca: '#4a1c36', rex: '#4a2a12' };
+  [['pipoca', 1.0, -37.385, 0], ['rex', 8.4, -37.385, 0], ['baron', 10.985, -7.7, -Math.PI / 2]].forEach(p => {
+    const t = tex(192, 256, (g, w, h) => {
+      g.fillStyle = bgs[p[0]]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT[p[0]](g); g.restore();
+      g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VENHA À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(names[p[0]], w / 2, 238);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), L({ map: t }));
+    m.position.set(p[1], 1.85, p[2]); m.rotation.y = p[3]; if (p[3]) m.position.x -= 0.0; ns(m); scene.add(m);
+  });
+  // plantas em vasos nos cantos
+  const potM = L({ color: 0x8a4a2a }), leafM = litM(0x2f7a3a, 2), leafM2 = litM(0x4aa050, 2);
+  [[-1.55, -36.95], [10.45, -36.95], [-10.75, -6.65], [10.45, -6.65], [-10.75, -24.35], [10.45, -24.35]].forEach((p, i) => {
+    cyl(p[0], 0.22, p[1], 0.2, 0.15, 0.44, potM, 10);
+    [[0, 0.62, 0, 0.26], [0.1, 0.9, 0.05, 0.2], [-0.1, 0.8, -0.06, 0.18]].forEach((l, k) => {
+      const sp = new THREE.Mesh(new THREE.SphereGeometry(l[3], 8, 6), k % 2 ? leafM2 : leafM); sp.scale.y = 1.3;
+      sp.position.set(p[0] + l[0], l[1], p[1] + l[2]); ns(sp); scene.add(sp);
+    });
+    solid(p[0] - 0.2, p[1] - 0.2, p[0] + 0.2, p[1] + 0.2);
+  });
+  // bandeirinhas de festa penduradas no salão e no backstage
+  const flagCols = [0xd0453a, 0xe8c030, 0x3a8ad0, 0x3aa060, 0xc060c0].map(c => litM(c, 2.2));
+  const bunting = (x0, z0, x1, z1) => {
+    const n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 0.45), ang = Math.atan2(x1 - x0, z1 - z0);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, sag = Math.sin(u * Math.PI) * 0.22, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
+      const f = new THREE.Mesh(new THREE.CircleGeometry(0.11, 3), flagCols[i % 5]);
+      f.rotation.z = Math.PI; f.rotation.y = ang + Math.PI / 2; f.position.set(x, H - 0.3 - sag, z);
+      f.material.side = THREE.DoubleSide; ns(f); scene.add(f);
+    }
+  };
+  bunting(-10.5, -9.2, 10.5, -9.2); bunting(-10.5, -15.0, 10.5, -15.0); bunting(-13.6, -24.2, -13.6, -17.2); bunting(0.5, -33, 9.5, -33);
+  // bagunça dos fundos (backstage): caixas e papéis amassados
+  const cardM = L({ color: 0x9a7a4a });
+  [[-15.4, -24.3, 0.6], [-15.45, -23.55, 0.45], [-15.4, -17.2, 0.55]].forEach(p => {
+    ns(box(p[0], p[2] / 2, p[1], p[2], p[2], p[2], cardM)); solid(p[0] - p[2] / 2, p[1] - p[2] / 2, p[0] + p[2] / 2, p[1] + p[2] / 2);
+  });
+  for (let i = 0; i < 9; i++) {
+    const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), L({ color: i % 2 ? 0xdcd8c8 : 0xc8c4b4 }));
+    sp.position.set(-15.2 + (i * 0.37) % 3.8, 0.06, -23.5 + (i * 0.83) % 6.2); ns(sp); scene.add(sp);
+  }
+}
+
 // posters dos robôs nas paredes dos corredores (usam os retratos do jogo)
 {
   const names = { baron: 'BARÃO', zig: 'ZIG', pipoca: 'PIPOCA', rex: 'REX' }, bgs = { baron: '#1d3b2c', zig: '#16384f', pipoca: '#4a1c36', rex: '#4a2a12' };
@@ -2957,7 +3035,7 @@ function update(dt) {
   mpDerive();
   if (G.state === 'playing') {
     // movimento (WASD)
-    if (isOrbit()) P.pitch += (0 - P.pitch) * Math.min(1, dt * 6);
+    if (isOrbit()) { P.pitch += (0 - P.pitch) * Math.min(1, dt * 6); if (G.flash) P.yaw += angDiff(P.oyaw, P.yaw) * Math.min(1, dt * 10); }   // com a lanterna ligada, o corpo olha para onde a câmera olha
     G.sprinting = false;
     if (!G.monitor && !G.busy && !G.dead && !G.cfg) {
       const f = (kdown('fwd') ? 1 : 0) - (kdown('back') ? 1 : 0) - joy.y;
@@ -2974,7 +3052,7 @@ function update(dt) {
         const sy = Math.sin(ref), cy = Math.cos(ref);
         const vx = -sy * f + cy * s, vz = -cy * f - sy * s;
         movePlayer(vx * step, vz * step);
-        if (isOrbit()) P.yaw += angDiff(Math.atan2(-vx, -vz), P.yaw) * Math.min(1, dt * 12);   // o corpo vira para onde anda
+        if (isOrbit() && !G.flash) P.yaw += angDiff(Math.atan2(-vx, -vz), P.yaw) * Math.min(1, dt * 12);   // o corpo vira para onde anda
         P.bob += dt * (run ? 11 : 8);
       }
     }
@@ -3081,15 +3159,22 @@ const VIEW_NAMES = ['Primeira pessoa', 'Terceira pessoa (atrás)', 'Terceira pes
 function cycleView() {
   if (G.state !== 'playing' || G.monitor || G.dead) return;
   G.view = (G.view + 1) % 3;
-  if (G.view === 0) G.orbit = false;
+  G.orbit = false;   // F5 sempre volta para uma perspectiva normal
   toast(VIEW_NAMES[G.view]);
   syncViewUI();
 }
 function toggleOrbit() {
   if (G.state !== 'playing' || G.monitor || G.dead) return;
-  if (G.view === 0) G.view = 1;
-  G.orbit = !G.orbit;
-  if (G.orbit) { P.oyaw = P.yaw; P.opitch = 0.25; }
+  if (!G.orbit) {   // liga: lembra a perspectiva de antes
+    G.prevView = G.view;
+    if (G.view === 0) G.view = 1;
+    P.oyaw = P.yaw + (G.view === 2 ? Math.PI : 0); P.opitch = 0.25;
+    G.orbit = true;
+  } else {          // desliga: volta para a perspectiva de antes, olhando para onde a câmera olhava
+    G.orbit = false;
+    G.view = G.prevView || 0;
+    P.yaw = P.oyaw + (G.view === 2 ? Math.PI : 0); P.pitch = 0;
+  }
   toast(G.orbit ? 'Câmera 360° ligada' : 'Câmera 360° desligada');
   syncViewUI();
 }
