@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FNaF 1 3D</title>
+<style>html,body{margin:0;background:#000;color:#888;font:14px monospace}</style></head><body>
+<!-- Porta de entrada do APK/EXE: abre a atualização rápida baixada pelo jogo (se houver) ou o jogo que veio no app. -->
+<script>
+(function () {
+  var BUILT = __BUILT__;                       // versão do jogo que veio dentro do app
+  var go = function () { location.replace('game.html'); };
+  try {
+    var raw = localStorage.getItem('fnaf3d-ota');
+    if (!raw) return go();
+    var o = JSON.parse(raw), ok = localStorage.getItem('fnaf3d-ota-ok');
+    var n = parseInt(String(o.v).replace(/\D/g, ''), 10) || 0;
+    // atualização inútil (app já é mais novo) ou que não chegou a iniciar da última vez: descarta
+    if (!o.html || n <= BUILT || (o.tried && ok !== o.v)) { localStorage.removeItem('fnaf3d-ota'); return go(); }
+    o.tried = 1; localStorage.setItem('fnaf3d-ota', JSON.stringify(o));
+    document.write(o.html);
+  } catch (e) { go(); }
+})();
+</script></body></html>

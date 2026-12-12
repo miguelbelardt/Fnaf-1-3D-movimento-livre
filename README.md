@@ -114,8 +114,8 @@ Regras da sala:
 O jogo verifica sozinho se há versão nova e mostra um botão no menu:
 
 - **No navegador:** "🔄 NOVA VERSÃO — ATUALIZAR" recarrega o jogo.
-- **No APK/EXE:** "⬇ BAIXAR NOVA VERSÃO" abre o download da versão mais recente.
-- Também existe o `atualizador.html`, que só busca a versão mais nova e abre o jogo.
+- **No APK/EXE:** o mesmo botão faz uma **atualização rápida**: baixa só o arquivo do jogo (uns 250 KB), guarda no app e reinicia — **sem reinstalar nada**. Se a versão nova não iniciar, o app volta sozinho para a versão que veio instalada. Abaixo do botão há o link "ou baixar o app completo", que baixa o APK/EXE inteiro (só é necessário se o próprio app, e não o jogo, mudar).
+- Também existe o `atualizador.html`, que só busca a versão mais nova e abre o jogo no navegador.
 
 A versão atual aparece no rodapé do menu e fica na constante `VERSION` do arquivo.
 
@@ -124,7 +124,7 @@ A versão atual aparece no rodapé do menu e fica na constante `VERSION` do arqu
 O arquivo `.github/workflows/build-apps.yml` faz tudo no GitHub Actions:
 
 1. Roda sozinho sempre que o `fnaf-1-3D.html` é atualizado (ou manualmente em **Actions → Gerar APK e EXE → Run workflow**).
-2. Compila o APK (Capacitor) e o EXE portátil (Electron).
+2. Compila o APK (Capacitor) e o EXE portátil (Electron). O app abre pelo `app-loader.html`, que decide entre o jogo que veio no app e a atualização rápida baixada.
 3. Publica os dois na Release **jogo-atual**, com nomes fixos (`FNaF-1-3D.apk` e `FNaF-1-3D.exe`), que é de onde o botão de atualizar baixa.
 
 O APK é assinado sempre com a chave `fnaf-chave.keystore` (na raiz do repositório), por isso cada APK novo instala **por cima** do anterior sem perder dados. Se um APK for gerado com outra chave, o Android mostra "conflito com pacote existente": exporte o progresso, desinstale o app uma vez e instale o novo.
@@ -136,6 +136,7 @@ O APK é assinado sempre com a chave `fnaf-chave.keystore` (na raiz do repositó
 ```
 fnaf-1-3D.html                    o jogo inteiro
 atualizador.html                  abre a versão mais nova
+app-loader.html                   porta de entrada do APK/EXE (atualização rápida)
 fnaf-chave.keystore               chave de assinatura do APK
 .github/workflows/build-apps.yml  gera APK e EXE e publica na Release
 README.md
