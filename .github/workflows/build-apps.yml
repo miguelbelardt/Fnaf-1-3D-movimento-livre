@@ -62,9 +62,20 @@ jobs:
           fi
           # cada versão com número maior que a anterior
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          # força a chave fixa no Gradle (o ~/.android/debug.keystore sozinho não estava sendo usado)
+          cp fnaf-chave.keystore android/app/fnaf-chave.keystore
+          sed -i '0,/^android {/s//android {\n    signingConfigs {\n        debug {\n            storeFile file("fnaf-chave.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }/' android/app/build.gradle
+          grep -n -A8 'signingConfigs' android/app/build.gradle | head -14
       - name: Compilar o APK
         working-directory: android
         run: ./gradlew assembleDebug
+      - name: Conferir se o APK saiu com a chave fixa (senão o build falha)
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          WANT=$(keytool -list -keystore fnaf-chave.keystore -storepass android | grep -o 'SHA-256): .*' | sed 's/SHA-256): //')
+          GOT=$(keytool -printcert -jarfile "$APK" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')
+          echo "esperado: $WANT"; echo "no APK:   $GOT"
+          [ "$WANT" = "$GOT" ] || { echo "::error::O APK NÃO foi assinado com a chave fixa"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: FNaF-1-3D-APK
