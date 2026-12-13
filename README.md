@@ -137,10 +137,16 @@ O APK é assinado sempre com a chave `fnaf-chave.keystore` (na raiz do repositó
 fnaf-1-3D.html                    o jogo inteiro
 atualizador.html                  abre a versão mais nova
 app-loader.html                   porta de entrada do APK/EXE (atualização rápida)
+assets/                           ícone e tela de abertura do APK/EXE (icon-only, icon-foreground,
+                                  icon-background, splash, splash-dark)
 fnaf-chave.keystore               chave de assinatura do APK
 .github/workflows/build-apps.yml  gera APK e EXE e publica na Release
 README.md
 ```
+
+## Ícone e tela de abertura
+
+Ficam na pasta `assets/`. Para trocar, substitua as imagens mantendo os nomes: `icon-only.png` (1024×1024), `icon-foreground.png` e `icon-background.png` (ícone adaptativo do Android), `splash.png` e `splash-dark.png` (2732×2732, desenho no centro). O workflow gera todos os tamanhos do APK e usa o `icon-only.png` também como ícone do EXE.
 
 ## Publicar no GitHub Pages
 

@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v54';   // a cada atualização, só mude este número
+const VERSION = 'v55';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -2265,6 +2265,43 @@ const PORTRAIT = {
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.96), L({ map: t }));
     m.position.set(p[1] + (p[1] < 0 ? 0.014 : -0.014), 1.72, -1.4); m.rotation.y = p[2]; m.rotation.z = p[3]; ns(m); scene.add(m);
+  });
+  // cantos dos corredores da segurança (oeste e leste, espelhados): pôster, folhas, fios, estrelas e papéis no chão
+  const sheetC = tex(64, 80, (g, w, h) => { g.fillStyle = '#e4e2da'; g.fillRect(0, 0, w, h); g.fillStyle = '#5a5a5a'; for (let y = 8; y < h - 4; y += 5) g.fillRect(6, y, 12 + (y * 11) % 40, 2); });
+  const sheetM = L({ map: sheetC, side: THREE.DoubleSide }), wireC = L({ color: 0x08080a }), ballM = L({ color: 0xdedacb });
+  const starC = tex(64, 64, (g, w, h) => { g.fillStyle = '#e8e4d8'; starShape(g, 32, 34, 28, 12, 5); g.fill(); });
+  const starCM = litM(0xffffff, 2); starCM.map = starC; starCM.transparent = true; starCM.side = THREE.DoubleSide; starCM.alphaTest = 0.3;
+  [-1, 1].forEach((sd, ci) => {
+    const X = x => sd * x;                       // espelha o corredor oeste (sd=-1 é oeste, x negativo)
+    const wx = sd * 4.49, wry = sd < 0 ? Math.PI / 2 : -Math.PI / 2, wi = -sd * 0.012;
+    // pôster na parede do fundo, ao lado da porta
+    const t = tex(192, 256, (g, w, h) => {
+      const k = ci ? 'pipoca' : 'rex'; g.fillStyle = bgs[k]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT[k](g); g.restore();
+      g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VAMOS À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(names[ci ? 'pipoca' : 'rex'], w / 2, 238);
+    });
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.69), L({ map: t })); pm.position.set(X(4.12), 1.75, -6.088); pm.rotation.z = sd * 0.05; ns(pm); scene.add(pm);
+    // folhas presas na parede de fora (inclinadas)
+    [[-5.75, 1.7, 0.12], [-5.5, 1.45, -0.1], [-5.25, 1.78, 0.07], [-5.45, 1.98, -0.16], [-5.0, 1.5, 0.15]].forEach(p => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), sheetM); m.position.set(wx + wi, p[1], p[0]); m.rotation.y = wry; m.rotation.z = p[2]; ns(m); scene.add(m);
+    });
+    // faixa vermelha em cima do rodapé xadrez
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.035), L({ color: 0x8a1a26 })); band.rotation.y = wry; band.position.set(wx + wi * 0.5, 0.305, -4.55); ns(band); scene.add(band);
+    const band2 = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.035), L({ color: 0x8a1a26 })); band2.rotation.y = wry; band2.position.set(wx + wi * 0.5, 0.305, 0.65); ns(band2); scene.add(band2);
+    // fios pretos pendurados no canto do teto
+    [[4.35, -5.95, 0.9], [4.22, -5.85, 0.55], [4.05, -5.97, 1.15], [4.3, -5.6, 0.4], [4.14, -5.72, 0.75], [3.92, -5.9, 0.5]].forEach((c, i) => {
+      const w = cyl(X(c[0]), H - c[2] / 2, c[1], 0.012, 0.012, c[2], wireC, 5); w.rotation.z = (i % 2 ? 1 : -1) * 0.07; ns(w);
+    });
+    // fio com estrelinhas penduradas
+    const sx = X(4.38), sz = -5.5; ns(cyl(sx, H - 0.6, sz, 0.005, 0.005, 1.2, wireC, 4));
+    [0.15, 0.4, 0.65, 0.9].forEach((y, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), starCM); m.position.set(sx, H - y, sz); m.rotation.y = i * 0.9; m.rotation.z = i * 0.4; ns(m); scene.add(m); });
+    // papéis e bolinhas no chão
+    [[3.9, -5.55, 0.5], [3.45, -5.2, -0.8], [4.15, -4.85, 1.9]].forEach(p => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.29), sheetM); m.rotation.x = -Math.PI / 2; m.rotation.z = p[2]; m.position.set(X(p[0]), 0.016, p[1]); ns(m); scene.add(m);
+    });
+    [[4.15, -5.35], [3.7, -5.78], [4.28, -4.6], [3.3, -5.5], [3.55, -4.9]].forEach(p => {
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), ballM); b.position.set(X(p[0]), 0.065, p[1]); b.rotation.set(p[0], p[1], 0); ns(b); scene.add(b);
+    });
   });
   // plantas em vasos nos cantos
   const potM = L({ color: 0x8a4a2a }), leafM = litM(0x2f7a3a, 2), leafM2 = litM(0x4aa050, 2);
