@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v55';   // a cada atualização, só mude este número
+const VERSION = 'v56';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -2534,7 +2534,7 @@ function showMenu() {
     mbtn('prof', '👤 PERFIL') +
     mbtn('cfg', '⚙ CONFIGURAÇÕES') +
     mbtn('help', 'COMO JOGAR') +
-    '<p class="sub" style="font-size:13px;margin:10px 0 0">versão ' + VERSION + ' · <a href="#" data-act="updchk" style="color:#ffd84a">' + (UPD.busy ? 'buscando…' : 'buscar atualização') + '</a>' + (UPD.msg ? '<br>' + UPD.msg : '') + (IN_APP && UPD.ver ? '<br><a href="#" data-act="fullapp" style="color:#9ad">ou baixar o app completo</a>' : '') + '</p>', '', 'menu');
+    '<p class="sub" style="font-size:13px;margin:10px 0 0">versão ' + VERSION + ' · <a href="#" data-act="updchk" style="color:#ffd84a">' + (UPD.busy ? 'buscando…' : 'buscar atualização') + '</a>' + (UPD.msg ? '<br>' + UPD.msg : '') + (otaDiag() ? '<br><small style="color:#f88">⚠ ' + otaDiag() + ' <a href="#" data-act="otaclr" style="color:#9ad">limpar aviso</a></small>' : '') + (IN_APP && UPD.ver ? '<br><a href="#" data-act="fullapp" style="color:#9ad">ou baixar o app completo</a>' : '') + '</p>', '', 'menu');
   checkUpdate(false);
 }
 /* ===== ATUALIZAÇÃO ===== */
@@ -2555,6 +2555,9 @@ function checkUpdate(manual) {
     if (G.state === 'menu' && (manual || UPD.ver !== prev)) showMenu();
   });
 }
+function otaDiag() {   // por que a última atualização rápida não iniciou (se não iniciou)
+  try { const f = localStorage.getItem('fnaf3d-ota-fail'), e = localStorage.getItem('fnaf3d-ota-err'); return f ? 'A atualização ' + f + ' não iniciou' + (e ? ': ' + String(e).replace(/[<>&"]/g, '').slice(0, 120) : '') + '.' : ''; } catch (e) { return ''; }
+}
 function downloadFullApp() {   // reserva: baixa o APK/EXE completo
   const exe = /Electron/i.test(navigator.userAgent || '');
   const url = RELEASE_BASE + (exe ? 'FNaF-1-3D.exe' : 'FNaF-1-3D.apk');
@@ -2570,7 +2573,7 @@ function otaUpdate() {
     t = t.split('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').join('three.min.js');   // usa a cópia que já está no app
     localStorage.setItem('fnaf3d-ota', JSON.stringify({ v: m[1], html: t }));
     localStorage.removeItem('fnaf3d-ota-ok');
-    UPD.msg = 'Pronto! Reiniciando…'; if (G.state === 'menu') showMenu();
+    UPD.msg = 'Atualização ' + m[1] + ' baixada. Reiniciando…'; if (G.state === 'menu') showMenu();
     setTimeout(() => { location.href = 'index.html'; }, 500);
   }).catch(() => {
     otaBusy = false; UPD.msg = 'Não consegui atualizar (internet?). Tente de novo ou baixe o app completo.'; if (G.state === 'menu') showMenu();
@@ -2692,6 +2695,7 @@ screenEl.addEventListener('click', e => {
   if (!b) return;
   const act = b.dataset.act;
   if (act === 'upd') applyUpdate();
+  else if (act === 'otaclr') { e.preventDefault(); try { localStorage.removeItem('fnaf3d-ota-fail'); localStorage.removeItem('fnaf3d-ota-err'); } catch (er) {} showMenu(); }
   else if (act === 'fullapp') { e.preventDefault(); downloadFullApp(); }
   else if (act === 'updchk') { e.preventDefault(); checkUpdate(true); }
   else if (act === 'cfg') openSettings();
@@ -4082,7 +4086,7 @@ function mpHostStart() {
 }
 
 /* ===== BOOT ===== */
-try { if (IN_APP) localStorage.setItem('fnaf3d-ota-ok', VERSION); } catch (e) {}   // avisa o app que esta versão iniciou bem
+try { if (IN_APP) { localStorage.setItem('fnaf3d-ota-ok', VERSION); const fl = localStorage.getItem('fnaf3d-ota-fail'); if (fl && verNum(fl) <= verNum(VERSION)) { localStorage.removeItem('fnaf3d-ota-fail'); localStorage.removeItem('fnaf3d-ota-err'); } } } catch (e) {}   // avisa o app que esta versão iniciou bem
 window.FNAF = { cycleView, toggleOrbit, setCameraPose, G, P, actOf, kn, kdown, keyName, googleJwt, googleDone, googleBlock, mpKick, mpTransfer, mpMakeAvatar, skinParse, skinSet, drawSkinPreview, PROF, mpRoster, beginNight, showMenu, toggleDoor, takeBattery, batteries, canInteract, MP, mpCreate, mpJoin, mpHostStart, mpLeave, mpSnap, setInputMode, getTouch: () => TOUCH, CFG, openSettings, closeSettings, OX, OUT, NAV, ROBOT, transition, enterPizzeria, exitPizzeria, dawnNow, goHome, pick, CONFIG, G, P, ROOMS, CAMS, GRAPH, ANCHORS, COL, doors, scene, camera, Animatronics, lose, win };
 if (TOUCH) root.classList.add('touch');
 loadGame();

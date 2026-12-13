@@ -5,16 +5,23 @@
 <script>
 (function () {
   var BUILT = __BUILT__;                       // versão do jogo que veio dentro do app
+  var put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var go = function () { location.replace('game.html'); };
+  // guarda o último erro de script, para o jogo mostrar no menu se a atualização não iniciar
+  var ERR = "window.addEventListener('error',function(e){try{localStorage.setItem('fnaf3d-ota-err',String(e.message||'erro')+' @'+(e.lineno||'?')+':'+(e.colno||'?'))}catch(x){}});";
   try {
     var raw = localStorage.getItem('fnaf3d-ota');
     if (!raw) return go();
     var o = JSON.parse(raw), ok = localStorage.getItem('fnaf3d-ota-ok');
     var n = parseInt(String(o.v).replace(/\D/g, ''), 10) || 0;
-    // atualização inútil (app já é mais novo) ou que não chegou a iniciar da última vez: descarta
-    if (!o.html || n <= BUILT || (o.tried && ok !== o.v)) { localStorage.removeItem('fnaf3d-ota'); return go(); }
-    o.tried = 1; localStorage.setItem('fnaf3d-ota', JSON.stringify(o));
-    document.write(o.html);
-  } catch (e) { go(); }
+    if (!o.html || n <= BUILT || (o.tried && ok !== o.v)) {   // inútil ou não iniciou da última vez: descarta
+      if (o.html && o.tried && ok !== o.v) put('fnaf3d-ota-fail', o.v);
+      localStorage.removeItem('fnaf3d-ota'); return go();
+    }
+    o.tried = 1; put('fnaf3d-ota', JSON.stringify(o));
+    var html = o.html.indexOf('<head>') >= 0 ? o.html.replace('<head>', '<head><script>' + ERR + '<\/script>') : o.html;
+    // troca a página inteira (depois que esta terminar de carregar), em vez de misturar com ela
+    setTimeout(function () { document.open(); document.write(html); document.close(); }, 0);
+  } catch (e) { put('fnaf3d-ota-err', 'loader: ' + e); go(); }
 })();
 </script></body></html>
