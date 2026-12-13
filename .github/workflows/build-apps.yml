@@ -6,7 +6,7 @@ name: Gerar APK e EXE
 on:
   workflow_dispatch:
   push:
-    paths: ['fnaf-1-3D.html', 'app-loader.html']   # sobe o jogo novo -> gera APK/EXE sozinho
+    paths: ['fnaf-1-3D.html', 'app-loader.html', 'assets/**']   # sobe o jogo novo -> gera APK/EXE sozinho
 
 permissions:
   contents: write
@@ -47,6 +47,11 @@ jobs:
           # tela deitada e em tela cheia
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           sed -i 's#</style>#<item name="android:windowFullscreen">true</item></style>#' android/app/src/main/res/values/styles.xml
+      - name: Ícone e tela de abertura do app (pasta assets)
+        continue-on-error: true   # se falhar, o app sai com o ícone padrão
+        run: |
+          npm i -D @capacitor/assets@3
+          npx capacitor-assets generate --android --iconBackgroundColor '#241246' --splashBackgroundColor '#1b0e38'
       - name: Usar sempre a mesma chave de assinatura (para o APK novo instalar por cima do antigo)
         run: |
           if [ -f fnaf-chave.keystore ]; then
@@ -79,6 +84,7 @@ jobs:
       - name: Preparar o jogo com as bibliotecas dentro do app
         run: |
           mkdir -p app/www
+          cp assets/icon-only.png app/icon.png
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/www/three.min.js
           curl -fsSL https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js -o app/www/peerjs.min.js
           sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' "$JOGO" > app/www/game.html
@@ -99,8 +105,8 @@ jobs:
             "build": {
               "appId": "com.miguelbelardt.fnaf13d",
               "productName": "FNaF 1 3D",
-              "files": ["main.js", "www/**"],
-              "win": { "target": "portable", "artifactName": "FNaF-1-3D.exe" }
+              "files": ["main.js", "icon.png", "www/**"],
+              "win": { "target": "portable", "artifactName": "FNaF-1-3D.exe", "icon": "icon.png" }
             }
           }
           JSON
@@ -108,7 +114,7 @@ jobs:
           const { app, BrowserWindow, Menu, shell } = require('electron');
           function criar() {
             Menu.setApplicationMenu(null);
-            const w = new BrowserWindow({ width: 1280, height: 720, backgroundColor: '#000000', autoHideMenuBar: true, title: 'FNaF 1 3D' });
+            const w = new BrowserWindow({ width: 1280, height: 720, backgroundColor: '#000000', autoHideMenuBar: true, title: 'FNaF 1 3D', icon: require('path').join(__dirname, 'icon.png') });
             w.loadFile('www/index.html');
             w.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
             w.webContents.on('before-input-event', (e, i) => {
