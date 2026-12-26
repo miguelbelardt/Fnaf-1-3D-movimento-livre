@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v61';   // a cada atualização, só mude este número
+const VERSION = 'v64';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -787,8 +787,7 @@ cyl(-8.0, 0.3, -0.9, 0.25, 0.2, 0.6, M.metal, 10);
 solid(-8.25, -1.15, -7.75, -0.65);
 
 // Corredores
-sign("CELEBRATE!", 1.0, 0.5, -4.38, 1.7, -5.35, Math.PI / 2, '#ffd23f', '#7a1f1f');
-sign("CELEBRATE!", 1.0, 0.5,  4.38, 1.7, -4.4, -Math.PI / 2, '#ffd23f', '#7a1f1f');
+sign("CELEBRATE!", 1.0, 0.5,  4.38, 1.7, -0.9, -Math.PI / 2, '#ffd23f', '#7a1f1f');
 
 sign('EMPLOYEES\nONLY', 0.9, 0.45, -11.09, 2.5, -22.0, Math.PI / 2, '#e8e1d0', '#7a1f1f');   // acima da porta do Parts & Service
 
@@ -997,13 +996,13 @@ const plush = (kind, x, y, z, yaw) => {
   });
   box(-11.75, 0.3, -19.0, 0.9, 0.6, 1.2, M.wood); box(-11.75, 0.8, -19.0, 0.6, 0.4, 0.7, cardb);
   solid(-12.2, -19.6, -11.3, -18.4);
-  sign('PERIGO\nALTA TENSÃO', 0.7, 0.5, -13.4, 1.9, -16.63, Math.PI, '#f2c230', '#222').material.userData.boost = 3;
+  sign('PERIGO\nALTA TENSÃO', 0.7, 0.5, -13.4, 1.9, -16.71, Math.PI, '#f2c230', '#222').material.userData.boost = 3;
   // corredor oeste (ao lado da sala de segurança)
   cyl(-4.15, 0.3, 2.6, 0.22, 0.19, 0.6, M.metal, 10); solid(-4.4, 2.35, -3.9, 2.85);
   box(-4.4, 0.5, -5.6, 0.1, 0.3, 0.2, M.dark); cyl(-4.25, 0.5, -5.6, 0.08, 0.08, 0.5, red, 10);
-  sign('REX!', 0.45, 0.35, -4.49, 1.6, 2.4, Math.PI / 2, '#ffe9a8', '#7a2a10');
-  sign('PIPOCA', 0.45, 0.35, -4.49, 1.7, 1.5, Math.PI / 2, '#ffd0e0', '#7a1f4a');
-  sign('SAÍDA DE\nEMERGÊNCIA', 0.8, 0.3, -4.49, 2.5, 0.6, Math.PI / 2, '#1f7a34', '#f4f4f4').material.userData.boost = 3;
+  sign('REX!', 0.45, 0.35, -4.39, 1.6, 2.4, Math.PI / 2, '#ffe9a8', '#7a2a10');
+  sign('PIPOCA', 0.45, 0.35, -4.39, 1.7, 1.5, Math.PI / 2, '#ffd0e0', '#7a1f4a');
+  sign('SAÍDA DE\nEMERGÊNCIA', 0.8, 0.3, -4.39, 2.5, 0.6, Math.PI / 2, '#1f7a34', '#f4f4f4').material.userData.boost = 3;
   // rodapé xadrez (vermelho e branco) nas paredes externas dos corredores
   const trim = (x, z0, z1, ry) => {
     const len = z1 - z0, t = tex(32, 32, (g, w, h) => { g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#b01f2b'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); });
@@ -1014,11 +1013,11 @@ const plush = (kind, x, y, z, yaw) => {
     m.userData.noOcc = true; scene.add(m);
   };
   // plano girado em Y: o comprimento corre ao longo de z
-  trim(-4.49, -6.1, -3.0, Math.PI / 2); trim(-4.49, -2.0, 3.4, Math.PI / 2); trim(4.49, -6.1, 3.4, -Math.PI / 2);
+  trim(-4.39, -6.1, -3.0, Math.PI / 2); trim(-4.39, -2.0, 3.4, Math.PI / 2); trim(4.39, -6.1, 3.4, -Math.PI / 2);
   // estrelinhas no alto das paredes
   const starT = tex(64, 64, (g, w, h) => { g.fillStyle = '#ffe27a'; starShape(g, 32, 34, 28, 12, 5); g.fill(); g.strokeStyle = '#fff6c8'; g.lineWidth = 3; g.stroke(); });
   const starM = L({ map: starT, transparent: true, side: THREE.DoubleSide, depthWrite: false });
-  [[-4.49, Math.PI / 2], [4.49, -Math.PI / 2]].forEach(w => {
+  [[-4.39, Math.PI / 2], [4.39, -Math.PI / 2]].forEach(w => {
     for (let i = 0; i < 8; i++) {
       const z = -5.6 + i * 1.1 + (i % 3) * 0.12;
       if (w[0] < 0 && z > -3.1 && z < -1.9) continue;   // vão do closet
@@ -1038,29 +1037,28 @@ const plush = (kind, x, y, z, yaw) => {
     else if (k % 4 === 2) { g.beginPath(); g.arc(48, 34, 12, 0, 7); g.stroke(); g.beginPath(); g.moveTo(48, 46); g.lineTo(48, 82); g.moveTo(48, 56); g.lineTo(28, 70); g.moveTo(48, 56); g.lineTo(68, 70); g.moveTo(48, 82); g.lineTo(34, 108); g.moveTo(48, 82); g.lineTo(62, 108); g.stroke(); }
     else { for (let i = 0; i < 4; i++) { g.strokeStyle = ['#d6402f', '#f2c230', '#2f9e4a', '#2f6fd6'][i]; g.beginPath(); g.arc(48, 100, 44 - i * 8, Math.PI, 0); g.stroke(); } }
   });
-  [[-4.49, Math.PI / 2, -5.4, 1.25], [-4.49, Math.PI / 2, 0.1, 1.2], [-4.49, Math.PI / 2, 1.15, 1.05], [4.49, -Math.PI / 2, -5.3, 1.3], [4.49, -Math.PI / 2, -0.2, 1.2], [4.49, -Math.PI / 2, 2.2, 1.0], [4.49, -Math.PI / 2, 1.3, 1.25]].forEach((d, i) => {
+  [[-4.39, Math.PI / 2, -5.4, 1.25], [-4.39, Math.PI / 2, 0.1, 1.2], [-4.39, Math.PI / 2, 1.15, 1.05], [4.39, -Math.PI / 2, -5.3, 1.3], [4.39, -Math.PI / 2, -0.2, 1.2], [4.39, -Math.PI / 2, 2.2, 1.0], [4.39, -Math.PI / 2, 1.3, 1.25]].forEach((d, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), L({ map: kidArt(i) }));
     m.position.set(d[0] + (d[0] < 0 ? 0.01 : -0.01), d[3], d[2]); m.rotation.y = d[1]; m.rotation.z = ((i * 7) % 5 - 2) * 0.05;
     m.userData.noOcc = true; scene.add(m);
   });
   // posters e teias nos corredores da sala de segurança (fundo = parede sul, z = 3,4)
-  sign('TURNO DA\nNOITE:\nBOA SORTE!', 0.9, 1.2, -3.25, 1.6, 3.39, Math.PI, '#2b2f6b', '#ffe9a8');
-  sign('FESTA DE\nANIVERSÁRIO\nHOJE!', 0.6, 0.8, -4.49, 1.7, -4.0, Math.PI / 2, '#ff9bc0', '#5a1236');
-  sign('CANTE COM\nO BARÃO', 0.55, 0.7, -4.49, 1.7, -1.2, Math.PI / 2, '#a8c8ff', '#14305f');
-  sign('PROIBIDO\nENTRAR FORA\nDO HORÁRIO', 0.8, 0.7, 3.2, 1.8, 3.39, Math.PI, '#f2c230', '#222');
-  sign('PIZZA\nDO DIA', 0.5, 0.6, 4.49, 1.7, 0.6, -Math.PI / 2, '#ffd9a0', '#7a2a10');
-  sign('FESTA DE\nANIVERSÁRIO\nHOJE!', 0.6, 0.8, 4.49, 1.7, -4.6, -Math.PI / 2, '#9be8c0', '#0f4a2c');
-  sign('SEJA UM\nAMIGO DO ZIG', 0.55, 0.7, 4.49, 1.75, 1.9, -Math.PI / 2, '#d6b8ff', '#3a1a6b');
-  cobweb(-4.46, H - 0.28, 3.36, Math.PI, 0.56, true);       // oeste: canto do fundo com o teto (parede sul)
-  cobweb(-2.04, H - 0.28, 3.36, Math.PI, 0.56, false);
-  cobweb(-4.47, H - 0.3, 3.1, Math.PI / 2, 0.6, false);     // oeste: parede lateral, canto do fundo
-  cobweb(2.04, H - 0.28, 3.36, Math.PI, 0.56, true);        // leste
-  cobweb(4.46, H - 0.28, 3.36, Math.PI, 0.56, false);
-  cobweb(4.47, H - 0.3, 3.1, -Math.PI / 2, 0.6, true);
-  cobweb(-4.47, H - 0.3, -3.95, Math.PI / 2, 0.5, true);    // oeste: canto perto do closet
+  sign('TURNO DA\nNOITE:\nBOA SORTE!', 0.9, 1.2, -2.7, 1.6, 3.29, Math.PI, '#2b2f6b', '#ffe9a8');
+  sign('CANTE COM\nO BARÃO', 0.55, 0.7, -4.39, 1.7, -1.2, Math.PI / 2, '#a8c8ff', '#14305f');
+  sign('PROIBIDO\nENTRAR FORA\nDO HORÁRIO', 0.8, 0.7, 2.7, 1.8, 3.29, Math.PI, '#f2c230', '#222');
+  sign('PIZZA\nDO DIA', 0.5, 0.6, 4.39, 1.7, 0.6, -Math.PI / 2, '#ffd9a0', '#7a2a10');
+  sign('FESTA DE\nANIVERSÁRIO\nHOJE!', 0.6, 0.8, 4.39, 1.7, -2.2, -Math.PI / 2, '#9be8c0', '#0f4a2c');
+  sign('SEJA UM\nAMIGO DO ZIG', 0.55, 0.7, 4.39, 1.75, 1.9, -Math.PI / 2, '#d6b8ff', '#3a1a6b');
+  cobweb(-4.34, H - 0.28, 3.26, Math.PI, 0.56, true);       // oeste: canto do fundo com o teto (parede sul)
+  cobweb(-2.14, H - 0.28, 3.26, Math.PI, 0.56, false);
+  cobweb(-4.37, H - 0.3, 3.1, Math.PI / 2, 0.6, false);     // oeste: parede lateral, canto do fundo
+  cobweb(2.14, H - 0.28, 3.26, Math.PI, 0.56, true);        // leste
+  cobweb(4.34, H - 0.28, 3.26, Math.PI, 0.56, false);
+  cobweb(4.37, H - 0.3, 3.1, -Math.PI / 2, 0.6, true);
+  cobweb(-4.37, H - 0.3, -3.95, Math.PI / 2, 0.5, true);    // oeste: canto perto do closet
   // corredor leste: caixas no canto do fundo
   box(4.1, 0.3, 2.6, 0.7, 0.6, 0.7, cardb); box(4.1, 0.8, 2.6, 0.5, 0.4, 0.5, cardb); solid(3.7, 2.2, 4.5, 3.0);
-  sign('NÃO\nCORRA!', 0.5, 0.35, 4.49, 1.6, -3.2, -Math.PI / 2, '#ffd0e0', '#7a1f4a');
+  sign('NÃO\nCORRA!', 0.5, 0.35, 4.39, 1.6, -2.95, -Math.PI / 2, '#ffd0e0', '#7a1f4a');
   // closet: prateleira na parede oeste e caixas
   box(-8.25, 1.0, -2.6, 0.5, 2.0, 2.0, M.wood); solid(-8.5, -3.6, -8.0, -1.6);
   [[-3.1, 0.7], [-2.2, 1.45]].forEach(b => box(-8.2, b[1], b[0], 0.35, 0.3, 0.5, cardb));
@@ -1073,13 +1071,13 @@ const plush = (kind, x, y, z, yaw) => {
   plush('zig', 10.4, 0.98, -27.2, -Math.PI / 2); plush('rex', 10.45, 1.55, -26.8, -Math.PI / 2);
   solid(10.0, -27.5, 10.95, -26.5);
   sign('GARRA', 0.7, 0.22, 10.04, 2.15, -27.0, -Math.PI / 2, '#222', '#ff7ad0');
-  sign('REGRAS\nDA CASA', 0.9, 0.6, 7.01, 1.7, -29.2, Math.PI / 2, '#e8d9a8', '#222');
-  sign('AVISOS', 0.8, 0.5, 7.01, 1.7, -26.0, Math.PI / 2, '#c9d8dc', '#222');
+  sign('REGRAS\nDA CASA', 0.9, 0.6, 7.11, 1.7, -29.2, Math.PI / 2, '#e8d9a8', '#222');
+  sign('AVISOS', 0.8, 0.5, 7.11, 1.7, -26.0, Math.PI / 2, '#c9d8dc', '#222');
   // Pirate Cove: barris, baú e cartaz
   cyl(-12.5, 0.4, -13.7, 0.3, 0.3, 0.8, M.wood, 12); solid(-12.8, -14.0, -12.2, -13.4);
   cyl(-12.5, 0.4, -9.3, 0.3, 0.3, 0.8, M.wood, 12); solid(-12.8, -9.6, -12.2, -9.0);
   box(-14.4, 0.5, -14.0, 0.9, 0.25, 0.4, L({ color: 0x4a2a10 })); box(-14.4, 0.7, -14.0, 0.9, 0.12, 0.4, L({ color: 0x8a6a20 }));
-  sign('ARR!\nSÓ OS\nCORAJOSOS', 1.0, 0.8, -13.4, 1.8, -14.09, 0, '#d8c090', '#4a2a10');
+  sign('ARR!\nSÓ OS\nCORAJOSOS', 1.0, 0.8, -13.4, 1.8, -13.99, 0, '#d8c090', '#4a2a10');
 }
 
 /* ===== MAIS DETALHES: escritório, corredores, banheiros e festa ===== */
@@ -1147,8 +1145,8 @@ const plush = (kind, x, y, z, yaw) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.3), L({ map: t, transparent: true, depthWrite: false }));
     m.rotation.y = ry; m.position.set(x, 1.45, (z0 + z1) / 2); m.userData.noOcc = true; scene.add(m);
   };
-  [[-6.1, -3.0], [-2.0, 3.4]].forEach(r => confetti(-4.494, r[0], r[1], Math.PI / 2));   // pula o vão do closet
-  confetti(4.494, -6.1, 3.4, -Math.PI / 2);
+  [[-6.1, -3.0], [-2.0, 3.4]].forEach(r => confetti(-4.394, r[0], r[1], Math.PI / 2));   // pula o vão do closet
+  confetti(4.394, -6.1, 3.4, -Math.PI / 2);
   [[-22, -17.6], [-16.6, -12.6], [-11.6, -9.8]].forEach(r => confetti(13.594, r[0], r[1], -Math.PI / 2));   // pula as portas dos banheiros
   [[-22, -19.7], [-18.7, -9.8]].forEach(r => confetti(11.006, r[0], r[1], Math.PI / 2));
 
@@ -1172,7 +1170,7 @@ const plush = (kind, x, y, z, yaw) => {
   });
   // folhas impressas coladas na parede
   const sheetT = tex(64, 80, (g, w, h) => { g.fillStyle = '#e8e6de'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a6a6a'; for (let y = 8; y < h - 4; y += 6) g.fillRect(6, y, 14 + (y * 7) % 38, 2); });
-  [[-4.49, Math.PI / 2, 2.95, 1.5, 0.08], [-4.49, Math.PI / 2, 3.2, 1.72, -0.1], [4.49, -Math.PI / 2, 3.0, 1.65, -0.07], [4.49, -Math.PI / 2, 3.27, 1.5, 0.1]].forEach(p => {
+  [[-4.39, Math.PI / 2, 2.95, 1.5, 0.08], [-4.39, Math.PI / 2, 3.2, 1.72, -0.1], [4.39, -Math.PI / 2, 3.0, 1.65, -0.07], [4.39, -Math.PI / 2, 3.27, 1.5, 0.1]].forEach(p => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.25), L({ map: sheetT, side: THREE.DoubleSide }));
     m.position.set(p[0] + (p[0] < 0 ? 0.012 : -0.012), p[3], p[2]); m.rotation.y = p[1]; m.rotation.z = p[4]; m.userData.noOcc = true; scene.add(m);
   });
@@ -2240,8 +2238,8 @@ const PORTRAIT = {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hh), L({ map: t }));
     m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); m.position.set((x0 + x1) / 2, hh / 2, (z0 + z1) / 2); ns(m); scene.add(m);
   };
-  strip2(-1.99, -37.39, 10.99, -37.39, '#e8d9a8', '#7a1f1f');   // norte
-  strip2(-1.985, -37.39, -1.985, -30.52, '#e8d9a8', '#7a1f1f');
+  strip2(-1.89, -37.29, 0.6, -37.29, '#e8d9a8', '#7a1f1f'); strip2(3.8, -37.29, 10.89, -37.29, '#e8d9a8', '#7a1f1f');   // norte (sem cruzar a entrada larga)
+  strip2(-1.89, -37.29, -1.89, -30.6, '#e8d9a8', '#7a1f1f');
   m_fix: {
     const w = scene.children[scene.children.length - 1]; w.rotation.y = Math.PI / 2;   // oeste olhando para dentro
   }
@@ -2254,10 +2252,10 @@ const PORTRAIT = {
     g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(4.4) * 38, 64 - Math.cos(4.4) * 38); g.stroke();
   });
   const clock = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), L({ map: clockT, transparent: true }));
-  clock.position.set(4.7, 2.15, -37.385); ns(clock); scene.add(clock);
+  clock.position.set(4.7, 2.15, -37.285); ns(clock); scene.add(clock);
   // pôsteres dos robôs no saguão e no salão
   const names = { baron: 'BARÃO', zig: 'ZIG', pipoca: 'PIPOCA', rex: 'REX' }, bgs = { baron: '#1d3b2c', zig: '#16384f', pipoca: '#4a1c36', rex: '#4a2a12' };
-  [['pipoca', 1.0, -37.385, 0], ['rex', 8.4, -37.385, 0], ['baron', 10.985, -7.7, -Math.PI / 2]].forEach(p => {
+  [['pipoca', 6.0, -37.285, 0], ['rex', 8.4, -37.285, 0], ['baron', 10.89, -7.7, -Math.PI / 2]].forEach(p => {
     const t = tex(192, 256, (g, w, h) => {
       g.fillStyle = bgs[p[0]]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
       g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT[p[0]](g); g.restore();
@@ -2267,7 +2265,7 @@ const PORTRAIT = {
     m.position.set(p[1], 1.85, p[2]); m.rotation.y = p[3]; if (p[3]) m.position.x -= 0.0; ns(m); scene.add(m);
   });
   // pôsteres nas paredes laterais do escritório (entre a mesa e a janela)
-  [['baron', -1.985, Math.PI / 2, -0.04], ['zig', 1.985, -Math.PI / 2, 0.05]].forEach(p => {
+  [['baron', -1.9, Math.PI / 2, -0.04], ['baron', 1.9, -Math.PI / 2, 0.05]].forEach(p => {
     const t = tex(192, 256, (g, w, h) => {
       g.fillStyle = bgs[p[0]]; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect((i * 53) % w, (i * 37) % h, 3, 3); }
@@ -2286,18 +2284,14 @@ const PORTRAIT = {
   const starCM = litM(0xffffff, 2); starCM.map = starC; starCM.transparent = true; starCM.side = THREE.DoubleSide; starCM.alphaTest = 0.3;
   [-1, 1].forEach((sd, ci) => {
     const X = x => sd * x;                       // espelha o corredor oeste (sd=-1 é oeste, x negativo)
-    const wx = sd * 4.49, wry = sd < 0 ? Math.PI / 2 : -Math.PI / 2, wi = -sd * 0.012;
+    const wx = sd * 4.39, wry = sd < 0 ? Math.PI / 2 : -Math.PI / 2, wi = -sd * 0.012;
     // pôster na parede do fundo, ao lado da porta
     const t = tex(192, 256, (g, w, h) => {
-      const k = ci ? 'pipoca' : 'rex'; g.fillStyle = bgs[k]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+      const k = 'baron'; g.fillStyle = bgs[k]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
       g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT[k](g); g.restore();
-      g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VAMOS À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(names[ci ? 'pipoca' : 'rex'], w / 2, 238);
+      g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VAMOS À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(names.baron, w / 2, 238);
     });
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.69), L({ map: t })); pm.position.set(X(4.12), 1.75, -6.088); pm.rotation.z = sd * 0.05; ns(pm); scene.add(pm);
-    // folhas presas na parede de fora (inclinadas)
-    [[-5.75, 1.7, 0.12], [-5.5, 1.45, -0.1], [-5.25, 1.78, 0.07], [-5.45, 1.98, -0.16], [-5.0, 1.5, 0.15]].forEach(p => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), sheetM); m.position.set(wx + wi, p[1], p[0]); m.rotation.y = wry; m.rotation.z = p[2]; ns(m); scene.add(m);
-    });
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.69), L({ map: t })); pm.position.set(X(4.12), 1.75, -5.988); pm.rotation.z = sd * 0.05; ns(pm); scene.add(pm);
     // faixa vermelha em cima do rodapé xadrez
     const band = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.035), L({ color: 0x8a1a26 })); band.rotation.y = wry; band.position.set(wx + wi * 0.5, 0.305, -4.55); ns(band); scene.add(band);
     const band2 = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.035), L({ color: 0x8a1a26 })); band2.rotation.y = wry; band2.position.set(wx + wi * 0.5, 0.305, 0.65); ns(band2); scene.add(band2);
@@ -2352,14 +2346,56 @@ const PORTRAIT = {
 // posters dos robôs nas paredes dos corredores (usam os retratos do jogo)
 {
   const names = { baron: 'BARÃO', zig: 'ZIG', pipoca: 'PIPOCA', rex: 'REX' }, bgs = { baron: '#1d3b2c', zig: '#16384f', pipoca: '#4a1c36', rex: '#4a2a12' };
-  [['baron', -4.49, -5.3, Math.PI / 2], ['zig', -4.49, -0.5, Math.PI / 2], ['pipoca', 4.49, -1.8, -Math.PI / 2], ['rex', 4.49, -5.3, -Math.PI / 2]].forEach(p => {
+  [['pipoca', -4.39, -5.4, Math.PI / 2], ['baron', -4.39, -4.5, Math.PI / 2], ['zig', -4.39, -3.6, Math.PI / 2], ['pipoca', 4.39, -5.4, -Math.PI / 2], ['baron', 4.39, -4.5, -Math.PI / 2], ['zig', 4.39, -3.6, -Math.PI / 2]].forEach(p => {
     const t = tex(192, 256, (g, w, h) => {
       g.fillStyle = bgs[p[0]]; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
       g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT[p[0]](g); g.restore();
       g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VENHA À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(names[p[0]], w / 2, 238);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.667), L({ map: t }));
-    m.position.set(p[1] + (p[1] < 0 ? 0.012 : -0.012), 1.9, p[2]); m.rotation.y = p[3]; m.userData.noOcc = true; scene.add(m);
+    m.position.set(p[1] + (p[1] < 0 ? 0.012 : -0.012), 1.78, p[2]); m.rotation.y = p[3]; m.userData.noOcc = true; scene.add(m);
+  });
+}
+
+/* v63: fundo (ponta sem saída, parede sul) dos corredores: pôster grande no canto, folhas, fios, estrelas, papéis e rodapé */
+{
+  const ns = m => { m.userData.noOcc = true; return m; };
+  const nm = { baron: 'BARÃO' }, ZE = 3.29;   // face interna da parede sul (parede em 3,4 com 0,2 de espessura)
+  const sheetC = tex(64, 80, (g, w, h) => { g.fillStyle = '#e4e2da'; g.fillRect(0, 0, w, h); g.fillStyle = '#5a5a5a'; for (let y = 8; y < h - 4; y += 5) g.fillRect(6, y, 12 + (y * 11) % 40, 2); });
+  const sheetM = L({ map: sheetC, side: THREE.DoubleSide }), wireC = L({ color: 0x08080a }), ballM = L({ color: 0xdedacb });
+  const starC = tex(64, 64, (g, w, h) => { g.fillStyle = '#e8e4d8'; starShape(g, 32, 34, 28, 12, 5); g.fill(); });
+  const starCM = litM(0xffffff, 2); starCM.map = starC; starCM.transparent = true; starCM.side = THREE.DoubleSide; starCM.alphaTest = 0.3;
+  const pt = tex(192, 256, (g, w, h) => {
+    g.fillStyle = '#1d3b2c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.save(); g.translate(0, 44); g.scale(2, 2); PORTRAIT.baron(g); g.restore();
+    g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = 'bold 26px Arial'; g.fillText('VAMOS À FESTA!', w / 2, 36); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.fillText(nm.baron, w / 2, 238);
+  });
+  const trimT = (len) => { const t = tex(32, 32, (g, w, h) => { g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#b01f2b'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); }); t.repeat.set(len / 0.28, 1); return t; };
+  [-1, 1].forEach(sd => {
+    const X = x => sd * x;
+    // pôster grande no canto, na parede do fundo
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.93), L({ map: pt })); pm.position.set(X(3.85), 1.7, ZE - 0.004); pm.rotation.y = Math.PI; pm.rotation.z = sd * 0.04; ns(pm); scene.add(pm);
+    // rodapé xadrez + faixa vermelha ao longo da parede do fundo
+    const tr = new THREE.Mesh(new THREE.PlaneGeometry(2.28, 0.28), L({ map: trimT(2.28) })); tr.rotation.y = Math.PI; tr.position.set(X(3.25), 0.14, ZE - 0.004); ns(tr); scene.add(tr);
+    const bd = new THREE.Mesh(new THREE.PlaneGeometry(2.28, 0.035), L({ color: 0x8a1a26 })); bd.rotation.y = Math.PI; bd.position.set(X(3.25), 0.305, ZE - 0.006); ns(bd); scene.add(bd);
+    // folhas pregadas na parede do fundo
+    [[3.7, 0.98, 0.1], [4.05, 0.92, -0.12], [3.35, 1.02, 0.08], [3.05, 1.5, -0.06]].forEach(c => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), sheetM); m.position.set(X(c[0]), c[1], ZE - 0.01); m.rotation.y = Math.PI; m.rotation.z = c[2]; ns(m); scene.add(m);
+    });
+    // fios pretos pendurados no canto do teto
+    [[4.3, 3.2, 0.9], [4.15, 3.1, 0.55], [3.95, 3.22, 1.15], [4.28, 2.85, 0.4], [4.12, 2.95, 0.75], [3.85, 3.15, 0.5]].forEach((c, i) => {
+      const w = cyl(X(c[0]), H - c[2] / 2, c[1], 0.012, 0.012, c[2], wireC, 5); w.rotation.z = (i % 2 ? 1 : -1) * 0.07; ns(w);
+    });
+    // fio com estrelinhas
+    const sx = X(4.3), sz = 2.7; ns(cyl(sx, H - 0.6, sz, 0.005, 0.005, 1.2, wireC, 4));
+    [0.15, 0.4, 0.65, 0.9].forEach((y, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), starCM); m.position.set(sx, H - y, sz); m.rotation.y = i * 0.9; m.rotation.z = i * 0.4; ns(m); scene.add(m); });
+    // papéis e bolinhas de papel no chão
+    [[3.4, 3.12, 0.5], [3.0, 2.8, -0.8], [3.75, 3.1, 1.9]].forEach(p => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.29), sheetM); m.rotation.x = -Math.PI / 2; m.rotation.z = p[2]; m.position.set(X(p[0]), 0.03, p[1]); ns(m); scene.add(m);
+    });
+    [[3.5, 2.9], [3.1, 3.2], [3.3, 2.55], [2.7, 3.1], [3.7, 3.2]].forEach(p => {
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), ballM); b.position.set(X(p[0]), 0.075, p[1]); b.rotation.set(p[0], p[1], 0); ns(b); scene.add(b);
+    });
   });
 }
 function helpHtml() {
