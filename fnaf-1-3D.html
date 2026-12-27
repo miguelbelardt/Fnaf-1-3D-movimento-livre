@@ -261,7 +261,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const Q = new URLSearchParams(location.search);
 // celular = tela de toque (use ?touch=1 ou ?touch=0 para forçar)
 const mq = s => !!(window.matchMedia && window.matchMedia(s).matches);
-const VERSION = 'v64';   // a cada atualização, só mude este número
+const VERSION = 'v65';   // a cada atualização, só mude este número
 const FORCE_INPUT = Q.has('touch');
 let TOUCH = Q.has('touch') ? Q.get('touch') !== '0' :
   (mq('(pointer:coarse)') || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && !mq('(any-pointer:fine)')));
@@ -1415,8 +1415,8 @@ const OUT = { spawn: { x: OX + 6.6, z: 13.8 }, carX: OX + 9.5, carZ: 8 };
   { const top = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), L({ color: 0xf4f0e8 })); top.position.set(0.97, 0.9, DESK_Z - 0.25); scene.add(top); }
   box(-1.0, 0.2, DESK_Z + 0.3, 0.25, 0.4, 0.4, M.dark);
   // desenhos de criança nas paredes laterais e teias de aranha
-  sign('Barão!', 0.45, 0.35, -1.89, 1.7, -1.45, Math.PI / 2, '#ffe9a8', '#6a3a10');
-  sign('Zig', 0.45, 0.35, 1.89, 1.7, -1.45, -Math.PI / 2, '#ffe9a8', '#3a2a8a');
+  sign('Barão!', 0.45, 0.35, -1.89, 1.7, 3.05, Math.PI / 2, '#ffe9a8', '#6a3a10');
+  sign('Zig', 0.45, 0.35, 1.89, 1.7, 3.05, -Math.PI / 2, '#ffe9a8', '#3a2a8a');
   const web = tex(128, 128, (g, w, h) => {
     g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5;
     for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 12; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * w, Math.sin(a) * h); g.stroke(); }
